@@ -16,6 +16,7 @@ from datalayer_audit.contract import (
     TRACKING_PLAN_EVENTS,
     ConsentDefaultParams,
     ConsentUpdateParams,
+    GithubClick,
     GtmJs,
     LinkedinClick,
     validate_push,
@@ -47,11 +48,30 @@ def consent_update(*, analytics: bool) -> dict[str, str]:
     }
 
 
+PAGE = "https://pmdata.pl/artykuly/jakis-wpis/"
+
 LINKEDIN: dict[str, str] = {
     "event": "linkedin_click",
-    "link_text": "Napisz na LinkedIn",
-    "link_url": "https://www.linkedin.com/in/piotrmackowka/",
+    "outbound_url": "https://www.linkedin.com/in/pmackowka/",
+    "click_page_url": PAGE,
 }
+GITHUB: dict[str, str] = {
+    "event": "github_click",
+    "outbound_url": "https://github.com/pmackowka",
+    "click_page_url": PAGE,
+}
+# Pushe z parametrami; reszta zdarzeń planu niesie tylko click_page_url albo nic (zgody).
+PAYLOADS: dict[str, dict[str, str]] = {"linkedin_click": LINKEDIN, "github_click": GITHUB}
+CONSENT_EVENTS = {"cookie_consent_update", "cookie_consent_analytics"}
+
+
+def plan_payload(name: str) -> dict[str, str]:
+    """Poprawny push zdarzenia planu - tak, jak wysyła go strona."""
+    if name in PAYLOADS:
+        return PAYLOADS[name]
+    if name in CONSENT_EVENTS:
+        return {"event": name}
+    return {"event": name, "click_page_url": PAGE}
 
 
 def error_types(raw: object) -> list[str]:
@@ -67,8 +87,7 @@ def error_types(raw: object) -> list[str]:
 @pytest.mark.parametrize("name", sorted(TRACKING_PLAN_EVENTS))
 def test_every_tracking_plan_event_has_a_variant(name: str) -> None:
     # Zdarzenie z planu bez wariantu w unii dałoby union_tag_invalid na poprawnym pushu.
-    payload = LINKEDIN if name == "linkedin_click" else {"event": name}
-    result = validate_push(payload)
+    result = validate_push(plan_payload(name))
     assert isinstance(result, BaseModel)
     assert result.model_dump()["event"] == name
 
@@ -84,7 +103,7 @@ def test_unknown_event_is_rejected() -> None:
 @pytest.mark.parametrize(
     "raw",
     [
-        {"link_text": "x"},  # obiekt bez pola event
+        {"click_page_url": PAGE},  # obiekt bez pola event
         {"event": 42},  # event nie jest stringiem
         ["consent"],  # komenda gtag za krótka, by ją rozpoznać
         [1, "default"],  # komenda gtag z nie-stringiem na pozycji 0
@@ -95,12 +114,52 @@ def test_unrecognised_shape_is_rejected(raw: object) -> None:
     assert error_types(raw) == ["union_tag_not_found"]
 
 
-# --- zdarzenia bez parametrów -----------------------------------------------
+# --- zgody i click_page_url -------------------------------------------------
 
 
-def test_extra_param_on_simple_event_is_rejected() -> None:
+def test_extra_param_is_rejected() -> None:
     # extra="forbid": parametr spoza planu wyłapany, zamiast cicho trafić do GA4.
-    assert error_types({"event": "chat_open", "source": "fab"}) == ["extra_forbidden"]
+    raw = {**plan_payload("chat_open"), "source": "fab"}
+    assert error_types(raw) == ["extra_forbidden"]
+
+
+@pytest.mark.parametrize("name", sorted(CONSENT_EVENTS))
+def test_consent_event_takes_no_params(name: str) -> None:
+    assert error_types({"event": name, "click_page_url": PAGE}) == ["extra_forbidden"]
+
+
+@pytest.mark.parametrize("name", sorted(TRACKING_PLAN_EVENTS - CONSENT_EVENTS))
+def test_click_page_url_is_required(name: str) -> None:
+    raw = {k: v for k, v in plan_payload(name).items() if k != "click_page_url"}
+    assert error_types(raw) == ["missing"]
+
+
+def test_email_click_rejects_outbound_url() -> None:
+    # mailto niesie adres e-mail - ten parametr to wyciek danych osobowych do GA4.
+    raw = {**plan_payload("email_click"), "outbound_url": "mailto:x@example.com"}
+    assert error_types(raw) == ["extra_forbidden"]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://pmdata.pl/?email=x@example.com",  # query może nieść dane osobowe
+        "https://pmdata.pl/kalkulator/#kwota=1000",  # fragment z wartościami formularza
+        "https://pmdata.pl/kalkulator/?",  # pusty query - i tak nie z clickPageUrl()
+        "http://pmdata.pl/",  # bez TLS
+        "https://pmdata.pl.evil.example/",  # obca domena z pmdata.pl na początku
+        "https://pmdata.pl",  # origin bez pathname
+        "/artykuly/",  # ścieżka bez origin
+    ],
+)
+def test_click_page_url_rejects_other_shapes(url: str) -> None:
+    assert error_types({**plan_payload("email_reveal"), "click_page_url": url}) == ["value_error"]
+
+
+@pytest.mark.parametrize("marker", sorted(CAPTURE_MARKERS))
+def test_click_page_url_rejects_capture_markers(marker: str) -> None:
+    raw = {**plan_payload("chat_open"), "click_page_url": marker}
+    assert error_types(raw) == ["value_error"]
 
 
 # --- gtm.js -----------------------------------------------------------------
@@ -124,32 +183,38 @@ def test_invalid_gtm_js_is_rejected(raw: object, expected: str) -> None:
     assert error_types(raw) == [expected]
 
 
-# --- linkedin_click ---------------------------------------------------------
+# --- linkedin_click i github_click -------------------------------------------
 
 
 def test_linkedin_click_is_valid() -> None:
     result = validate_push(LINKEDIN)
     assert isinstance(result, LinkedinClick)
-    assert result.link_text == "Napisz na LinkedIn"
+    assert result.outbound_url == "https://www.linkedin.com/in/pmackowka/"
 
 
-@pytest.mark.parametrize("missing", ["link_text", "link_url"])
-def test_linkedin_click_requires_params(missing: str) -> None:
-    raw = {k: v for k, v in LINKEDIN.items() if k != missing}
+def test_github_click_is_valid() -> None:
+    result = validate_push(GITHUB)
+    assert isinstance(result, GithubClick)
+    assert result.click_page_url == PAGE
+
+
+@pytest.mark.parametrize("payload", [LINKEDIN, GITHUB], ids=["linkedin", "github"])
+def test_outbound_click_requires_outbound_url(payload: dict[str, str]) -> None:
+    raw = {k: v for k, v in payload.items() if k != "outbound_url"}
     assert error_types(raw) == ["missing"]
 
 
-def test_linkedin_click_rejects_empty_text() -> None:
-    # Link-ikona bez tekstu: GA4 nie odróżniłby, które CTA zadziałało.
-    assert error_types({**LINKEDIN, "link_text": ""}) == ["string_too_short"]
+def test_linkedin_click_rejects_removed_params() -> None:
+    # link_text i link_url usunięte z planu - powrót starego kodu na stronie to regresja.
+    assert error_types({**LINKEDIN, "link_text": "Zaproś na LinkedIn"}) == ["extra_forbidden"]
 
 
-@pytest.mark.parametrize("field", ["link_text", "link_url"])
+@pytest.mark.parametrize("payload", [LINKEDIN, GITHUB], ids=["linkedin", "github"])
 @pytest.mark.parametrize("marker", sorted(CAPTURE_MARKERS))
-def test_linkedin_click_rejects_capture_markers(field: str, marker: str) -> None:
+def test_outbound_click_rejects_capture_markers(payload: dict[str, str], marker: str) -> None:
     # capture.js zamienia undefined i funkcje na napisy; bez tej reguły
-    # `link_text: undefined` przeszedłby jako niepusty tekst "[undefined]".
-    assert error_types({**LINKEDIN, field: marker}) == ["value_error"]
+    # `outbound_url: undefined` dałby komunikat o hoście zamiast o undefined.
+    assert error_types({**payload, "outbound_url": marker}) == ["value_error"]
 
 
 @pytest.mark.parametrize(
@@ -158,16 +223,25 @@ def test_linkedin_click_rejects_capture_markers(field: str, marker: str) -> None
         "https://linkedin.com.evil.example/in/x",  # linkedin.com jako subdomena obcej
         "https://evil-linkedin.com/in/x",  # podobna nazwa, inna domena
         "http://www.linkedin.com/in/x",  # bez TLS
+        "https://github.com/pmackowka",  # adres innego zdarzenia
         "/kontakt",  # ścieżka względna
     ],
 )
 def test_linkedin_click_rejects_foreign_url(url: str) -> None:
-    assert error_types({**LINKEDIN, "link_url": url}) == ["value_error"]
+    assert error_types({**LINKEDIN, "outbound_url": url}) == ["value_error"]
 
 
 @pytest.mark.parametrize("url", ["https://linkedin.com/in/x", "https://pl.linkedin.com/in/x"])
 def test_linkedin_click_accepts_linkedin_hosts(url: str) -> None:
-    assert isinstance(validate_push({**LINKEDIN, "link_url": url}), LinkedinClick)
+    assert isinstance(validate_push({**LINKEDIN, "outbound_url": url}), LinkedinClick)
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["https://www.linkedin.com/in/pmackowka/", "https://github.com.evil.example/x"],
+)
+def test_github_click_rejects_foreign_url(url: str) -> None:
+    assert error_types({**GITHUB, "outbound_url": url}) == ["value_error"]
 
 
 # --- gtag('consent', 'default') ---------------------------------------------

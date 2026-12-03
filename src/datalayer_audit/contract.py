@@ -12,9 +12,10 @@ Dlatego dyskryminator jest funkcją (`Discriminator(callable)`), a nie nazwą po
 `Field(discriminator='event')` działa tylko dla modeli z tym polem, a tablica go nie ma.
 Funkcja zwraca etykietę (`Tag`), a pydantic waliduje push wyłącznie względem wariantu
 z tą etykietą. Zysk: przy błędzie dostajesz jeden konkretny komunikat zamiast listy
-porażek ze wszystkich 11 wariantów unii.
+porażek ze wszystkich 12 wariantów unii.
 """
 
+from collections.abc import Callable
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
@@ -27,7 +28,6 @@ from pydantic import (
     StrictBool,
     Tag,
     TypeAdapter,
-    field_validator,
 )
 
 # Stan zgody w Consent Mode v2 - Google akceptuje dokładnie te dwie wartości.
@@ -35,7 +35,7 @@ ConsentState = Literal["granted", "denied"]
 
 # Znaczniki z capture.js: JSON nie przenosi funkcji ani undefined, więc podsłuch podmienia
 # je na te napisy. Pola Literal odrzucają je same, ale w zwykłym `str` wyglądałyby
-# na poprawny tekst - `link_text: undefined` przeszedłby jako "[undefined]".
+# na poprawny tekst - `outbound_url: undefined` przeszedłby jako "[undefined]".
 CAPTURE_MARKERS = frozenset({"[function]", "[undefined]"})
 
 
@@ -47,6 +47,47 @@ def _not_capture_marker(value: str) -> str:
 
 # Tekst z pusha - każde pole `str` kontraktu używa tego typu zamiast gołego `str`.
 PushText = Annotated[str, AfterValidator(_not_capture_marker)]
+
+
+def _https_on(domain: str) -> Callable[[str], str]:
+    """Walidator adresu wychodzącego: https i host `domain` albo jego subdomena."""
+
+    def check(value: str) -> str:
+        # Sprawdzamy sparsowany host, nie podciąg: `"linkedin.com" in url` przepuściłoby
+        # https://linkedin.com.evil.example i https://evil-linkedin.com.
+        parts = urlsplit(value)
+        host = parts.hostname or ""
+        if parts.scheme != "https":
+            raise ValueError(f"outbound_url musi używać https, jest {parts.scheme!r}")
+        if host != domain and not host.endswith(f".{domain}"):
+            raise ValueError(f"outbound_url musi wskazywać {domain}, wskazuje {host!r}")
+        return value
+
+    return check
+
+
+LinkedinUrl = Annotated[PushText, AfterValidator(_https_on("linkedin.com"))]
+GithubUrl = Annotated[PushText, AfterValidator(_https_on("github.com"))]
+
+# Strona, z której audytujemy i z której przychodzi click_page_url.
+SITE_ORIGIN = "https://pmdata.pl"
+
+
+def _page_without_query(value: str) -> str:
+    """click_page_url = location.origin + location.pathname (clickPageUrl() w events.ts).
+
+    Query i fragment są wycięte celowo: query może nieść dane osobowe (np. e-mail
+    z formularza), a fragment wartości wpisane w kalkulator. Ich obecność w pushu
+    oznacza, że ktoś zbudował adres inaczej niż clickPageUrl() - to wyciek, nie styl.
+    """
+    if "?" in value or "#" in value:
+        raise ValueError("click_page_url nie może zawierać query ani fragmentu")
+    if not value.startswith(f"{SITE_ORIGIN}/"):
+        raise ValueError(f"click_page_url musi zaczynać się od {SITE_ORIGIN}/, jest {value!r}")
+    return value
+
+
+ClickPageUrl = Annotated[PushText, AfterValidator(_page_without_query)]
 
 
 class _Strict(BaseModel):
@@ -85,42 +126,42 @@ class CookieConsentAnalytics(_Strict):
     event: Literal["cookie_consent_analytics"]
 
 
-class EmailReveal(_Strict):
+class _PageClick(_Strict):
+    """Kliknięcie na stronie: każde zdarzenie poza zgodami niesie stronę, na której padło.
+
+    Wymagane, a nie opcjonalne - bez niego GA4 nie powie, który wpis albo sekcja
+    konwertuje (to zastąpiło link_text z poprzedniej wersji planu).
+    """
+
+    click_page_url: ClickPageUrl
+
+
+class EmailReveal(_PageClick):
     event: Literal["email_reveal"]
 
 
-class EmailClick(_Strict):
+class EmailClick(_PageClick):
+    """Celowo bez outbound_url: href to mailto z adresem e-mail, który nie trafia do GA4."""
+
     event: Literal["email_click"]
 
 
-class ChatOpen(_Strict):
+class ChatOpen(_PageClick):
     event: Literal["chat_open"]
 
 
-class MobileMenuOpen(_Strict):
+class MobileMenuOpen(_PageClick):
     event: Literal["mobile_menu_open"]
 
 
-class LinkedinClick(_Strict):
-    """Jedyne zdarzenie z parametrami. Oba wymagane - bez nich GA4 nie odróżni CTA."""
-
+class LinkedinClick(_PageClick):
     event: Literal["linkedin_click"]
-    # Strona liczy link_text z textContent().trim(); link-ikona bez tekstu dałaby "".
-    link_text: PushText = Field(min_length=1)
-    link_url: PushText
+    outbound_url: LinkedinUrl
 
-    @field_validator("link_url")
-    @classmethod
-    def _must_point_to_linkedin(cls, value: str) -> str:
-        # Sprawdzamy sparsowany host, nie podciąg: `"linkedin.com" in url` przepuściłoby
-        # https://linkedin.com.evil.example i https://evil-linkedin.com.
-        parts = urlsplit(value)
-        host = parts.hostname or ""
-        if parts.scheme != "https":
-            raise ValueError(f"link_url musi używać https, jest {parts.scheme!r}")
-        if host != "linkedin.com" and not host.endswith(".linkedin.com"):
-            raise ValueError(f"link_url musi wskazywać linkedin.com, wskazuje {host!r}")
-        return value
+
+class GithubClick(_PageClick):
+    event: Literal["github_click"]
+    outbound_url: GithubUrl
 
 
 # ============================================================================
@@ -202,6 +243,7 @@ DataLayerPush = Annotated[
     | Annotated[EmailReveal, Tag("email_reveal")]
     | Annotated[EmailClick, Tag("email_click")]
     | Annotated[LinkedinClick, Tag("linkedin_click")]
+    | Annotated[GithubClick, Tag("github_click")]
     | Annotated[ChatOpen, Tag("chat_open")]
     | Annotated[MobileMenuOpen, Tag("mobile_menu_open")]
     | Annotated[ConsentDefault, Tag("gtag:consent:default")]
@@ -212,7 +254,7 @@ DataLayerPush = Annotated[
 
 # TypeAdapter waliduje typ, który nie jest modelem (tu: unię). Budowa schematu jest
 # kosztowna, więc tworzymy go raz na moduł, a nie przy każdym pushu. Tytuł trafia do
-# nagłówka ValidationError - bez niego nagłówkiem jest pełna sygnatura 11-elementowej unii.
+# nagłówka ValidationError - bez niego nagłówkiem jest pełna sygnatura 12-elementowej unii.
 PUSH_ADAPTER: TypeAdapter[DataLayerPush] = TypeAdapter(
     DataLayerPush, config=ConfigDict(title="DataLayerPush")
 )
@@ -227,6 +269,7 @@ EVENT_MODELS: dict[str, type[BaseModel]] = {
     "linkedin_click": LinkedinClick,
     "chat_open": ChatOpen,
     "mobile_menu_open": MobileMenuOpen,
+    "github_click": GithubClick,
 }
 TRACKING_PLAN_EVENTS: frozenset[str] = frozenset(EVENT_MODELS)
 

@@ -1,7 +1,7 @@
 """Osłona sieci: nic z testu nie może dotrzeć do GA4 ani opuścić pmdata.pl.
 
 Route działa na poziomie kontekstu przeglądarki, więc obejmuje każdą stronę i każdy
-popup (np. link LinkedIn z target=_blank). `abort` kończy żądanie błędem sieci, zanim
+popup (np. link LinkedIn albo GitHub z target=_blank). `abort` kończy żądanie błędem sieci, zanim
 cokolwiek wyjdzie z maszyny - to nie jest filtr po fakcie.
 """
 
@@ -21,8 +21,9 @@ GTM_LOADER_ENV = "GTM_LOADER_GLOB"
 # z testów zaśmiecałyby limit zapytań prawdziwych użytkowników. Blokada sprawia,
 # że nawet przypadkowy submit nie wyjdzie z przeglądarki. Twarda zasada 2.
 TWIN_API = "**/api/twin**"
-# Host linkedin.com albo dowolna jego subdomena. Twarda zasada 3.
+# Host linkedin.com / github.com albo dowolna ich subdomena. Twarda zasada 3.
 LINKEDIN = re.compile(r"^https?://([^/]+\.)?linkedin\.com(/|$)")
+GITHUB = re.compile(r"^https?://([^/]+\.)?github\.com(/|$)")
 
 # Abort samego żądania nie wystarcza dla nawigacji w tej samej karcie: Chromium pokazuje
 # wtedy chrome-error://, a dokument strony - razem z podsłuchem dataLayer - przestaje
@@ -34,7 +35,8 @@ window.addEventListener('click', (e) => {
   const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
   if (!a) return;
   const href = a.href;
-  if (href.startsWith('mailto:') || /^https?:\\/\\/([^/]+\\.)?linkedin\\.com(\\/|$)/.test(href)) {
+  const outbound = /^https?:\\/\\/([^/]+\\.)?(linkedin|github)\\.com(\\/|$)/;
+  if (href.startsWith('mailto:') || outbound.test(href)) {
     e.preventDefault();
   }
 });
@@ -91,6 +93,7 @@ class NetworkGuard:
         context.add_init_script(NAV_GUARD_JS)
         context.route(self.gtm_glob, self._aborter("loader GTM"))
         context.route(LINKEDIN, self._aborter("LinkedIn"))
+        context.route(GITHUB, self._aborter("GitHub"))
         context.route(TWIN_API, self._aborter("czat AI"))
 
     def _aborter(self, category: str) -> Callable[[Route], None]:

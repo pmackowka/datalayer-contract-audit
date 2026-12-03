@@ -28,6 +28,7 @@ EVENT_LABELS: dict[str, str] = {
     "linkedin_click": "Przejście na LinkedIn",
     "chat_open": "Otwarcie czatu z bliźniakiem AI",
     "mobile_menu_open": "Otwarcie menu mobilnego",
+    "github_click": "Przejście na GitHub",
 }
 assert set(EVENT_LABELS) == TRACKING_PLAN_EVENTS, "etykiety rozjechały się z planem"
 
@@ -213,7 +214,7 @@ TEXT: dict[str, str] = {
     "blocked": "Zablokowane żądania (GTM nie załadowany, więc nic nie trafia do GA4)",
 }
 
-# autoescape: payload pochodzi ze strony. `link_text` z <script> w środku bez escapowania
+# autoescape: payload pochodzi ze strony. `outbound_url` z <script> w środku bez escapowania
 # wykonałby się w przeglądarce czytającej raport. Jinja escapuje każde {{ }} domyślnie.
 _ENV = Environment(autoescape=select_autoescape(default=True), trim_blocks=True, lstrip_blocks=True)
 _HTML = _ENV.from_string(

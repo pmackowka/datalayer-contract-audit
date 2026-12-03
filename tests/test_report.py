@@ -18,6 +18,12 @@ from datalayer_audit.report import (
 )
 
 WHEN = datetime(2026, 10, 1, 12, 30, 5, tzinfo=UTC)
+PAGE = "https://pmdata.pl/"
+
+
+def click(event: str, **params: str) -> dict[str, str]:
+    """Poprawny push kliknięcia: każde zdarzenie poza zgodami niesie click_page_url."""
+    return {"event": event, "click_page_url": PAGE, **params}
 
 
 def scenario(title: str, payloads: list[Any], outcome: str = "passed") -> ScenarioResult:
@@ -43,13 +49,13 @@ def metric(r: AuditReport, key: str) -> Metric:
 
 def test_partial_run_reports_each_dimension_separately() -> None:
     r = report(
-        scenario("e-mail", [{"event": "email_reveal"}, {"event": "email_click"}]),
-        scenario("czat", [{"event": "chat_open", "extra": 1}], outcome="failed"),
+        scenario("e-mail", [click("email_reveal"), click("email_click")]),
+        scenario("czat", [{**click("chat_open"), "extra": 1}], outcome="failed"),
         scenario("komenda", [["set", "ads_data_redaction", True]]),
     )
-    # 2 z 7 zdarzeń planu odpalone poprawnie; chat_open odpalony, ale z błędem.
-    assert (metric(r, "plan_coverage").numerator, metric(r, "plan_coverage").denominator) == (2, 7)
-    assert metric(r, "plan_coverage").percent == 28.6
+    # 2 z 8 zdarzeń planu odpalone poprawnie; chat_open odpalony, ale z błędem.
+    assert (metric(r, "plan_coverage").numerator, metric(r, "plan_coverage").denominator) == (2, 8)
+    assert metric(r, "plan_coverage").percent == 25.0
     assert metric(r, "contract").percent_label == "75%"
     assert metric(r, "scenarios").percent_label == "66,7%"
     # Komenda gtag liczy się do zgodności, choć nie ma jej w tabeli zdarzeń.
@@ -84,37 +90,31 @@ def test_empty_run_is_not_a_success() -> None:
 
 
 def test_full_run_passes() -> None:
-    linkedin = {
-        "event": "linkedin_click",
-        "link_text": "LinkedIn",
-        "link_url": "https://www.linkedin.com/in/x/",
-    }
     plan = [
-        {"event": name}
-        for name in (
-            "cookie_consent_update",
-            "cookie_consent_analytics",
-            "email_reveal",
-            "email_click",
-            "chat_open",
-            "mobile_menu_open",
-        )
+        {"event": "cookie_consent_update"},
+        {"event": "cookie_consent_analytics"},
+        click("email_reveal"),
+        click("email_click"),
+        click("chat_open"),
+        click("mobile_menu_open"),
+        click("linkedin_click", outbound_url="https://www.linkedin.com/in/x/"),
+        click("github_click", outbound_url="https://github.com/x"),
     ]
-    r = report(scenario("wszystko", [*plan, linkedin]))
+    r = report(scenario("wszystko", plan))
     assert r.passed is True
     assert "✅ Zgodny z planem" in render_markdown(r)
 
 
 def test_html_escapes_payload_from_the_page() -> None:
-    # link_text pochodzi z textContent strony - może zawierać dowolny tekst, także HTML.
-    evil = {"event": "linkedin_click", "link_text": "<script>alert(1)</script>", "link_url": "x"}
+    # outbound_url pochodzi z href na stronie - może zawierać dowolny tekst, także HTML.
+    evil = click("linkedin_click", outbound_url="<script>alert(1)</script>")
     html = render_html(report(scenario("xss", [evil])))
     assert "<script>alert(1)</script>" not in html
     assert "\\u003cscript\\u003e" in html  # tojson zamienia < i > na sekwencje unicode
 
 
 def test_failed_scenario_is_expanded_in_both_views() -> None:
-    r = report(scenario("czat", [{"event": "chat_open", "x": 1}], "failed"))
+    r = report(scenario("czat", [{**click("chat_open"), "x": 1}], "failed"))
     for view in (render_markdown(r), render_html(r)):
         assert "<details open>" in view
         assert "AssertionError: boom" in view
@@ -124,7 +124,7 @@ def test_failed_scenario_is_expanded_in_both_views() -> None:
 def test_views_share_every_label() -> None:
     # Symetria widoków: każdy tekst ze słownika TEXT występuje i w HTML, i w MD.
     # Gdyby ktoś dopisał sekcję tylko do jednego szablonu, ten test to wyłapie.
-    r = report(scenario("e-mail", [{"event": "email_reveal"}]))
+    r = report(scenario("e-mail", [click("email_reveal")]))
     html, md = render_html(r), render_markdown(r)
     for key, text in TEXT.items():
         if key == "verdict_ok":  # przebieg niepełny - widać werdykt negatywny
@@ -134,7 +134,7 @@ def test_views_share_every_label() -> None:
 
 
 def test_write_report_creates_json_source_and_two_views(tmp_path: Path) -> None:
-    paths = write_report(report(scenario("czat", [{"event": "chat_open"}])), tmp_path)
+    paths = write_report(report(scenario("czat", [click("chat_open")])), tmp_path)
     assert [p.name for p in paths] == [
         "audit-2026-10-01-123005.json",
         "audit-2026-10-01-123005.md",
@@ -148,7 +148,7 @@ def test_write_report_creates_json_source_and_two_views(tmp_path: Path) -> None:
 def test_green_scenario_with_invalid_push_is_still_a_problem() -> None:
     # Scenariusz może przejść (sekwencja się zgadza), a push i tak łamać kontrakt -
     # raport ma to pokazać, mimo że test jest zielony.
-    s = scenario("czat", [{"event": "chat_open"}, {"event": "chat_open", "x": 1}])
+    s = scenario("czat", [click("chat_open"), {**click("chat_open"), "x": 1}])
     r = report(s)
     row = next(e for e in r.events if e.event == "chat_open")
     assert (row.fired, row.valid, row.scenarios) == (2, 1, ["czat"])

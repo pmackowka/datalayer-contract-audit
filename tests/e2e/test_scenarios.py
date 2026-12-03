@@ -30,6 +30,9 @@ CUSTOMIZE = f"{BANNER} [data-view=default] [data-action=customize]"
 SAVE = f"{BANNER} [data-view=settings] [data-action=save]"
 SETTINGS_ACCEPT = f"{BANNER} [data-view=settings] [data-action=accept]"
 LINKEDIN_URL = "https://www.linkedin.com/in/pmackowka/"
+GITHUB_URL = "https://github.com/pmackowka"
+# click_page_url strony głównej: origin + pathname (clickPageUrl() w events.ts).
+HOME_URL = "https://pmdata.pl/"
 
 
 def open_home(page: Page) -> None:
@@ -180,33 +183,52 @@ def test_email_reveal_then_click(
     page.click("[data-analytics=email-click]")
 
     pushes = datalayer.pushes()
-    assert kinds(pushes[before:]) == ["email_reveal", "email_click"]
+    # email_click bez adresu: mailto niesie e-mail, który nie może trafić do GA4.
+    assert [p.payload for p in pushes[before:]] == [
+        {"event": "email_reveal", "click_page_url": HOME_URL},
+        {"event": "email_click", "click_page_url": HOME_URL},
+    ]
     assert page.url.startswith("https://pmdata.pl/"), "kliknięcie mailto: opuściło stronę"
     # target=_blank anulowany przez osłonę - żadna nowa karta nie powstała.
     assert len(page.context.pages) == 1
     assert_contract(pushes)
 
 
-@pytest.mark.parametrize("text", ["Zobacz profil na LinkedIn", "Zaproś na LinkedIn"])
 def test_linkedin_click_params(
-    page: Page,
-    datalayer: DataLayerSpy,
-    returning_user: Callable[..., None],
-    text: str,
+    page: Page, datalayer: DataLayerSpy, returning_user: Callable[..., None]
 ) -> None:
-    """Przejście na LinkedIn."""
+    """Przejście na LinkedIn (sekcja O mnie)."""
     returning_user(analytics=True)
     open_home(page)
     before = len(datalayer.pushes())
 
-    page.get_by_role("link", name=text).click()
+    # Jedyny link LinkedIn na stronie: #kontakt i stopka wpisu mają już tylko e-mail.
+    page.locator("#o-mnie").get_by_role("link", name="Zaproś na LinkedIn").click()
 
     pushes = datalayer.pushes()
     after = pushes[before:]
     assert [p.payload for p in after] == [
-        {"event": "linkedin_click", "link_text": text, "link_url": LINKEDIN_URL}
+        {"event": "linkedin_click", "outbound_url": LINKEDIN_URL, "click_page_url": HOME_URL}
     ]
     # target=_blank anulowany przez osłonę - żadna nowa karta nie powstała.
+    assert len(page.context.pages) == 1
+    assert_contract(pushes)
+
+
+def test_github_click_from_hero(
+    page: Page, datalayer: DataLayerSpy, returning_user: Callable[..., None]
+) -> None:
+    """Przejście na GitHub (przycisk w Hero)."""
+    returning_user(analytics=True)
+    open_home(page)
+    before = len(datalayer.pushes())
+
+    page.get_by_role("link", name="Profil na GitHubie").click()
+
+    pushes = datalayer.pushes()
+    assert [p.payload for p in pushes[before:]] == [
+        {"event": "github_click", "outbound_url": GITHUB_URL, "click_page_url": HOME_URL}
+    ]
     assert len(page.context.pages) == 1
     assert_contract(pushes)
 
@@ -246,7 +268,7 @@ ARTICLE_LINKS = """[...new Set([...document.querySelectorAll('main a[href^="/art
 def test_article_footer_cta(
     page: Page, datalayer: DataLayerSpy, returning_user: Callable[..., None]
 ) -> None:
-    """Artykuł: e-mail i LinkedIn w stopce wpisu."""
+    """Artykuł: e-mail w stopce wpisu i GitHub w stopce strony."""
     returning_user(analytics=True)
     # Najnowszy wpis z listy zamiast zaszytego adresu: usunięcie albo zmiana nazwy
     # konkretnego artykułu nie wywróci scenariusza.
@@ -254,21 +276,21 @@ def test_article_footer_cta(
     articles = page.evaluate(ARTICLE_LINKS)
     assert articles, "lista /artykuly/ nie zawiera żadnego wpisu"
     page.goto(articles[0], wait_until="load")
+    # Adres wpisu bez query i fragmentu - tak samo jak clickPageUrl() na stronie.
+    article_url = page.url
     before = len(datalayer.pushes())
 
-    # Stopka wpisu (PostLayout.astro) ma własne kopie komponentów ze strony głównej -
+    # Stopka wpisu (PostLayout.astro) ma własną kopię EmailReveal ze strony głównej -
     # ten sam kod zdarzeń, ale inny kontekst, który może się rozjechać niezależnie.
     page.click(".post-foot [data-email-trigger]")
-    page.click(".post-foot-cta")
+    # Ikona GitHub w stopce strony (Footer.astro) jest na każdej podstronie.
+    page.click(".site-footer [data-github-profile]")
 
     pushes = datalayer.pushes()
-    after = pushes[before:]
-    assert kinds(after) == ["email_reveal", "linkedin_click"]
-    assert after[1].payload == {
-        "event": "linkedin_click",
-        "link_text": "Zaproś na LinkedIn",
-        "link_url": LINKEDIN_URL,
-    }
+    assert [p.payload for p in pushes[before:]] == [
+        {"event": "email_reveal", "click_page_url": article_url},
+        {"event": "github_click", "outbound_url": GITHUB_URL, "click_page_url": article_url},
+    ]
     assert len(page.context.pages) == 1
     assert_contract(pushes)
 

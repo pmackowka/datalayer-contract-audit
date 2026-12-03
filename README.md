@@ -41,9 +41,9 @@ pominięty (`skipped`). Audyt strony wymaga własnej konfiguracji — patrz
 
 ## Jak wygląda wykryta regresja
 
-Przykład **syntetyczny**: jeden spreparowany push `linkedin_click` bez wymaganego `link_url`,
+Przykład **syntetyczny**: jeden spreparowany push `linkedin_click` bez wymaganego `outbound_url`,
 przepuszczony przez kontrakt i `render_markdown()` — to nie jest wynik z produkcji. Fragment
-raportu (jeden z 7 wierszy tabeli zdarzeń i sekcja scenariusza):
+raportu (jeden z 8 wierszy tabeli zdarzeń i sekcja scenariusza):
 
 > | Zdarzenie | Opis | Odpalone | Zgodne | Status | Wystąpiło w scenariuszach |
 > |---|---|--:|--:|---|---|
@@ -51,7 +51,7 @@ raportu (jeden z 7 wierszy tabeli zdarzeń i sekcja scenariusza):
 >
 > ❌ czerwony · Przejście na LinkedIn (Zaproś na LinkedIn) · 1 pushy · 1.0 s
 >
-> - #0 · 1200 ms · `{"event": "linkedin_click", "link_text": "Zaproś na LinkedIn"}`<br>❌ linkedin_click.link_url: Field required
+> - #0 · 1200 ms · `{"event": "linkedin_click", "click_page_url": "https://pmdata.pl/"}`<br>❌ linkedin_click.outbound_url: Field required
 
 W tracking planie `linkedin_click` to mikrokonwersja. Zdarzenie nadal jest w dataLayer, więc
 sama liczba wystąpień nie pokaże błędu, ale pomiarowi brakuje docelowego adresu kliknięcia.
@@ -71,7 +71,7 @@ robi to osobny test driftu, który pilnuje, żeby kopia nie rozjechała się z o
 | W CI | job `audit`: cron 03:48 (Europe/Warsaw) + ręczny „Run workflow” | job `quality`: każdy push na `main`, PR i ten sam cron |
 | Łapie | błędy implementacji: zły parametr, brak pusha, zła kolejność | zmianę planu bez zmiany kontraktu (inaczej A świeciłby na zielono według starych oczekiwań) |
 
-B porównuje tylko nazwy i klucze parametrów; reguły typu „`link_url` wskazuje linkedin.com”
+B porównuje tylko nazwy i klucze parametrów; reguły typu „`outbound_url` wskazuje linkedin.com”
 łapie wyłącznie A. `events.ts` B bierze lokalnie z `../personal-page` (albo z `TRACKING_PLAN_PATH`;
 brak pliku = test pominięty), a w CI z prywatnego repo tokenem `PERSONAL_PAGE_TOKEN`
 (fine-grained PAT: tylko `personal-page`, Contents: read, ważny do 01.10.2027). Brak pliku w CI
@@ -139,7 +139,7 @@ uv run playwright show-trace test-results/*/trace.zip  # porażka: zrzuty, DOM, 
 HTML i Markdown mają tę samą treść w tej samej kolejności.
 
 1. **Werdykt** — „Zgodny z planem” tylko przy 100% we wszystkich trzech wskaźnikach:
-   **pokrycie planu** (każde z 7 zdarzeń `events.ts` odpaliło poprawnie choć raz),
+   **pokrycie planu** (każde z 8 zdarzeń `events.ts` odpaliło poprawnie choć raz),
    **zgodność z kontraktem** (każdy push, także `gtag`, przeszedł walidację),
    **scenariusze zielone** (kolejność i parametry zgodne z planem). Każdy z liczbami, nie tylko %.
 2. **Zdarzenia z planu** — ile razy odpaliło, ile poprawnie, status i w których scenariuszach.
@@ -172,7 +172,7 @@ dataLayer, przejście nie następuje. Czat jest tylko otwierany. Scenariusze id�
 | **Playwright** | Przeglądarka, podsłuch, blokada żądań | `add_init_script` rusza przed kodem strony, `route` blokuje GTM przed wyjściem żądania. W Selenium to zejście do CDP/BiDi. |
 | **pydantic v2** | Kontrakt danych | Kontrakt to kod, który się uruchamia. `strict` nie zamienia po cichu `"true"` na `true`, więc łapie błędy zamiast je maskować. |
 | **pytest** + pytest-playwright | Scenariusze, fixture'y | Domyślny `page` ma osłonę sieci — żaden test nie wyśle danych do GA4 przez nieuwagę. |
-| **Jinja2** | Szablony raportu | Autoescape: tekst ze strony (np. `link_text`) nie wykona się w raporcie HTML. |
+| **Jinja2** | Szablony raportu | Autoescape: tekst ze strony (np. `outbound_url`) nie wykona się w raporcie HTML. |
 | **uv** | Python, zależności | Jedna komenda stawia interpreter i środowisko; `uv.lock` = te same wersje lokalnie i w CI. |
 | **ruff + mypy --strict** | Lint i typy | Kontrakt pilnuje typów w danych, mypy w kodzie, który go egzekwuje. |
 | **Makefile** | Jedyny interfejs | `make check` lokalnie i w CI to ta sama komenda. |
@@ -186,7 +186,7 @@ dataLayer, przejście nie następuje. Czat jest tylko otwierany. Scenariusze id�
   Consent Mode znikają. Kontrakt rozpoznaje kształt pusha funkcją, nie polem `event`.
 - **Nawigacje anulowane kliknięciem, nie tylko blokadą sieci.** Zablokowane przejście w tej samej
   karcie zamienia stronę na stronę błędu i podsłuch ginie razem z nią.
-- **Trzy wskaźniki zamiast jednego procentu.** 6 z 7 zdarzeń to 85,7% — wygląda dobrze, nawet gdy
+- **Trzy wskaźniki zamiast jednego procentu.** 7 z 8 zdarzeń to 87,5% — wygląda dobrze, nawet gdy
   brakuje akurat zgody analitycznej.
 - **Jeden model raportu, dwa widoki.** Liczy wyłącznie `AuditReport`; szablony tylko formatują,
   a test pilnuje, że mają te same sekcje i teksty.

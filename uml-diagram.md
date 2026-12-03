@@ -19,8 +19,8 @@ sequenceDiagram
     PW->>S: otwarcie strony w świeżej przeglądarce
     S->>G: żądanie loadera GTM
     G-->>S: abort — zero ruchu do GA4
-    PW->>S: scenariusz: baner zgód, e-mail, LinkedIn, czat, menu
-    Note over PW,S: nawigacje wychodzące (linkedin.com, mailto:) przechwycone i anulowane
+    PW->>S: scenariusz: baner zgód, e-mail, LinkedIn, GitHub, czat, menu
+    Note over PW,S: nawigacje wychodzące (linkedin.com, github.com, mailto:) przechwycone i anulowane
     S->>SPY: dataLayer.push / gtag
     SPY->>PW: kopia pusha z chwili wysłania
     PW->>C: validate_push
