@@ -54,7 +54,8 @@ Pojedynczy test: `uv run pytest tests/test_smoke.py::test_package_is_importable 
 - Po słowie „dalej” ZAWSZE odpowiadaj zgodnie z `WZORZEC-OUTPUTU.md` (lokalny plik poza
   gitem). Przeczytaj go przed odpowiedzią, nie odtwarzaj formatu z pamięci.
 - Jeden krok = jeden plik. „dalej” kończy krok: najpierw commit i push skończonego pliku,
-  potem następny. Linie `[NAUKA]` nigdy nie trafiają do commita.
+  potem następny. Do plików nie dodajemy komentarzy objaśniających ani nagłówków z komendami,
+  poza krótkim diagramem „Przepływ:” na górze pliku.
 
 ## Backlog: użyteczność w dużym e-commerce
 
