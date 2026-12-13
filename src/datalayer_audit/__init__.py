@@ -1,4 +1,4 @@
-# Komendy (skopiuj linię bez #):
+# Komendy:
 #   cd ~/Documents/dev/datalayer-contract-audit
 # Wersja pakietu
 #   uv run python -c "import datalayer_audit as d; print(d.__version__)"
