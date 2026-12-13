@@ -53,7 +53,9 @@ def gtm_loader_glob() -> str:
     Brak wartości to błąd, nie pusty wzorzec: osłona bez blokady GTM wysyłałaby
     hity testów do GA4 - dokładnie to, przed czym ma chronić.
     """
-    value = os.environ.get(GTM_LOADER_ENV, "").strip()
+    # Cudzysłowy zdejmujemy: `-include .env` w Makefile przekazuje je dosłownie, a wzorzec
+    # z cudzysłowem nie pasuje do żadnego URL-a, więc GTM przeszedłby bez blokady.
+    value = os.environ.get(GTM_LOADER_ENV, "").strip().strip("'\"").strip()
     if not value:
         raise MissingGtmLoaderError(
             f"ustaw {GTM_LOADER_ENV} (lokalnie w .env, w CI jako sekret repo), "

@@ -10,12 +10,13 @@ from datalayer_audit.guard import (
 )
 
 
-def test_glob_comes_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(GTM_LOADER_ENV, "  **/loader/**  ")
+@pytest.mark.parametrize("value", ["  **/loader/**  ", "'**/loader/**'", '"**/loader/**"'])
+def test_glob_comes_from_environment(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    monkeypatch.setenv(GTM_LOADER_ENV, value)
     assert gtm_loader_glob() == "**/loader/**"
 
 
-@pytest.mark.parametrize("value", [None, "", "   "])
+@pytest.mark.parametrize("value", [None, "", "   ", "''"])
 def test_missing_glob_fails_loudly(monkeypatch: pytest.MonkeyPatch, value: str | None) -> None:
     if value is None:
         monkeypatch.delenv(GTM_LOADER_ENV, raising=False)
