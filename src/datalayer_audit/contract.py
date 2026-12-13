@@ -1,11 +1,21 @@
 """Kontrakt dataLayer pmdata.pl: wykonywalna wersja tracking planu z `src/data/events.ts`.
 
+Przepływ:
+
+    strona: dataLayer.push() / gtag()
+      → capture.js + capture.py   przechwytują push
+    ┌ → validate_push()           ◀ TU JESTEŚ: wejście do contract.py
+    │ → push_kind()               rozpoznaje rodzaj pusha
+    │ → model tego rodzaju        sprawdza pola, typy i wartości
+    └ → model albo ValidationError
+      → checks.py, report.py      test i werdykt w raporcie
+
 dataLayer dostaje dwa kształty pushy i kontrakt musi je rozróżnić, zanim cokolwiek zwaliduje:
 
 1. Obiekty ze zdarzeniem - `dataLayer.push({event: 'email_reveal'})`. Typ rozpoznajemy
    po wartości pola `event`.
 2. Komendy gtag - `gtag('consent', 'default', {...})` pushuje obiekt `arguments`, który
-   po normalizacji (etap 3) jest tablicą `['consent', 'default', {...}]`. Tu nie ma pola
+   po normalizacji w capture.js jest tablicą `['consent', 'default', {...}]`. Tu nie ma pola
    `event`; typ wyznaczają dwa pierwsze elementy tablicy.
 
 Dlatego dyskryminator jest funkcją (`Discriminator(callable)`), a nie nazwą pola: zwykły
