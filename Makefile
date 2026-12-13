@@ -14,7 +14,7 @@ SHELL := /bin/bash
 .PHONY: help setup lint format typecheck test check e2e e2e-headed audit audit-open open-report clean
 
 help: ## Lista dostępnych komend
-	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
+	@grep -hE '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
 # --only-shell instaluje chromium-headless-shell zamiast pełnego Chromium:
