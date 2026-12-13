@@ -1,6 +1,4 @@
 # Komendy:
-# Lista dostępnych skrótów
-#   cd ~/Documents/dev/datalayer-contract-audit && make help
 # Lint, typy i testy jednostkowe
 #   cd ~/Documents/dev/datalayer-contract-audit && make check
 # Scenariusze na pmdata.pl z zablokowanym GTM
