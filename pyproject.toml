@@ -17,8 +17,8 @@ dependencies = [
 ]
 
 # --- grupy zależności (PEP 735) --------------------------------------------
-# Playwright siedzi w dev, bo to narzędzie audytu, a nie zależność kontraktu.
-# Sam kontrakt (modele pydantic) da się zaimportować bez przeglądarki.
+# `dev` to narzędzia programisty: lint, typy, testy. Playwright stoi wyżej,
+# w `dependencies`, bo importują go capture.py i guard.py.
 [dependency-groups]
 dev = [
     "ruff>=0.14",
