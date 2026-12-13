@@ -4,6 +4,7 @@
 #             Nie dotyka produkcji, więc leci przy każdym pushu i PR.
 #   audit   - scenariusze na produkcyjnym pmdata.pl + raport. Tylko z crona
 #             i ręcznie: każdy przebieg to realne wizyty na stronie.
+#   pages   - publikuje raport HTML ostatniego audytu na GitHub Pages.
 # ============================================================================
 name: CI
 
@@ -108,3 +109,28 @@ jobs:
           path: reports/
           retention-days: 30
           if-no-files-found: warn
+
+      # Na Pages idzie sam HTML, także z czerwonego przebiegu. Bez trace (patrz wyżej).
+      - name: Prepare Pages site
+        if: always() && hashFiles('reports/*.html') != ''
+        run: mkdir -p site && cp reports/*.html site/index.html
+      - name: Upload Pages artifact
+        if: always() && hashFiles('reports/*.html') != ''
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  # Osobny job, bo prawa do publikacji dostaje tylko on - bez kodu z repo i bez sekretów.
+  pages:
+    needs: audit
+    if: ${{ !cancelled() && needs.audit.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

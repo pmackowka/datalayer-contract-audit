@@ -5,6 +5,8 @@
 Automatyczny audyt zdarzeń dataLayer pod GA4 na https://pmdata.pl/. Playwright sam przechodzi
 ścieżki użytkownika z zablokowanym GTM, a pydantic waliduje każdy push względem kontraktu.
 
+**[Raport z ostatniego audytu](https://pmackowka.github.io/datalayer-contract-audit/)**
+
 > **Status:** gotowy — 13 scenariuszy, codzienny audyt w GitHub Actions.
 
 ## Problem
