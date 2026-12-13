@@ -30,3 +30,6 @@ reports/
 
 # --- Checkouty zewnętrzne w CI (tracking plan z personal-page) ------------
 _ext/
+
+# --- Lokalne notatki do nauki ----------------------------------------------
+WZORZEC-OUTPUTU.md
