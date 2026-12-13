@@ -165,6 +165,20 @@ dataLayer, przejście nie następuje. Czat jest tylko otwierany. Scenariusze id�
   zablokowane żądania jako kategorię z domeną, np. „loader GTM (pmdata.pl)”, bez ścieżki.
 - **Runner** przypięty do `ubuntu-24.04` — zmiana `ubuntu-latest` po stronie GitHuba nic nie zepsuje.
 
+## Elementy projektu i jak się łączą
+
+W nawiasach najbliższy odpowiednik w dbt.
+
+| Nazwa | Co to jest | Co robi w tym projekcie | Z czym się łączy |
+|---|---|---|---|
+| **uv** | program zewnętrzny (`dbt deps`, tylko dla pakietów dbt) | Tworzy `.venv` i instaluje biblioteki. | Instaluje wszystkie biblioteki z tej tabeli. |
+| `src/datalayer_audit/` | własny kod (`models/` i `macros/`) | Kontrakt, przechwytywanie, blokada GTM i raport. | To ten kod sprawdzają testy. |
+| **pydantic** | biblioteka (model contracts i data tests) | Sprawdza, czy push wygląda poprawnie. | Na nim napisany jest kontrakt w `src/`. |
+| **pytest** | biblioteka z komendą (`dbt test`) | Uruchamia testy i mówi, co przeszło. | Uruchamia wszystko z `tests/`. |
+| `tests/test_*.py` | własny kod (unit testy) | Testy kodu, bez wchodzenia na pmdata.pl. | Uruchamia je pytest (`make check`). |
+| `tests/e2e/` | własny kod (data tests na produkcji) | 13 scenariuszy sprawdzających żywą stronę. | Uruchamia je pytest (`make e2e`), klika Playwright. |
+| **Playwright** | biblioteka i przeglądarka | Steruje przeglądarką i przechwytuje pushe. | Używają go `src/` i testy. |
+
 ## Stack i dlaczego
 
 | Narzędzie | Rola | Dlaczego to, a nie alternatywa |
