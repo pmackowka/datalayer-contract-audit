@@ -129,8 +129,8 @@ make audit                           # audyt + raport bez przeglądarki (tak dzi
 make e2e                             # same scenariusze, pushe w terminalu, bez raportu
 make e2e-headed                      # widoczne okno, pauza 500 ms między kliknięciami
 make help                            # pełna lista
-uv run pytest -m e2e -k chat -s      # jeden scenariusz (-k filtruje po nazwie)
-PWDEBUG=1 uv run pytest -m e2e -k chat               # krok po kroku w Playwright Inspector
+uv run --env-file .env pytest -m e2e -k chat -s   # jeden scenariusz (-k filtruje po nazwie)
+PWDEBUG=1 uv run --env-file .env pytest -m e2e -k chat   # krok po kroku w Playwright Inspector
 uv run playwright show-trace test-results/*/trace.zip  # porażka: zrzuty, DOM, sieć
 ```
 
