@@ -1,9 +1,11 @@
 # Komendy:
+# Lista dostępnych skrótów
+#   cd ~/Documents/dev/datalayer-contract-audit && make help
 # Lint, typy i testy jednostkowe
 #   cd ~/Documents/dev/datalayer-contract-audit && make check
-# Scenariusze na pmdata.pl z zablokowanym GTM
+# Scenariusze na produkcji z zablokowanym GTM
 #   cd ~/Documents/dev/datalayer-contract-audit && make e2e
-# Audyt i raport otwierany w Chrome (macOS)
+# Audyt z raportem otwieranym w Chrome
 #   cd ~/Documents/dev/datalayer-contract-audit && make audit-open
 
 .DEFAULT_GOAL := help
