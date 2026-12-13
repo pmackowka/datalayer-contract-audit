@@ -39,7 +39,7 @@ Pojedynczy test: `uv run pytest tests/test_smoke.py::test_package_is_importable 
 
 ## Stan i decyzje
 
-- Projekt gotowy (13 scenariuszy, CI zielone). Zmiany nadal małymi krokami, commit dopiero po „ok” właściciela.
+- Projekt gotowy (13 scenariuszy, CI zielone). Zmiany nadal małymi krokami, commit dopiero po „ok” albo „dalej” właściciela.
 - Kontrakt: `contract.py` (`validate_push`); podsłuch: `capture.js` + `capture.py`; osłona: `guard.py`.
 - Fixture `page` w `tests/conftest.py` zawsze instaluje osłonę; `datalayer` daje `DataLayerSpy`.
 - Nawigacje wychodzące anulowane przez `preventDefault` na window — sam abort route niszczy dokument.
@@ -48,6 +48,13 @@ Pojedynczy test: `uv run pytest tests/test_smoke.py::test_package_is_importable 
 - Warstwa sieciowa (hity GA4) świadomie poza zakresem: audyt dotyczy wyłącznie dataLayer, GTM zawsze zablokowany.
 - Drift: `drift.py` parsuje events.ts regexami i sprawdza sam siebie (EVENTS == klucze EVENT_CATALOG). Ścieżka z `TRACKING_PLAN_PATH`; w CI checkout personal-page fine-grained PAT (`PERSONAL_PAGE_TOKEN`), brak pliku przy `CI` = fail.
 - CI: `.github/workflows/ci.yml` — `quality` (push/PR/cron), `audit` (cron 03:48 Europe/Warsaw, + dispatch, concurrency bez równoległości).
+
+## Przejście po plikach
+
+- Po słowie „dalej” ZAWSZE odpowiadaj zgodnie z `WZORZEC-OUTPUTU.md` (lokalny plik poza
+  gitem). Przeczytaj go przed odpowiedzią, nie odtwarzaj formatu z pamięci.
+- Jeden krok = jeden plik. „dalej” kończy krok: najpierw commit i push skończonego pliku,
+  potem następny. Linie `[NAUKA]` nigdy nie trafiają do commita.
 
 ## Backlog: użyteczność w dużym e-commerce
 
@@ -83,4 +90,4 @@ samonaprawiające się lokatory.
 - Rozbieżność żywej strony z repo (selektor, nazwa, kolejność) = ustalenie audytu, zgłaszaj, ale
   tylko gdy dotyczy elementu, od którego zależy zdarzenie (np. atrybut `data-*` z listenerem).
   Sama zmiana napisu lub struktury HTML bez wpływu na dataLayer to nie ustalenie.
-- Bez commitów i pushy bez zgody właściciela.
+- Bez commitów i pushy bez zgody właściciela (w przejściu po plikach zgodą jest „dalej”).
