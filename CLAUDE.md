@@ -49,6 +49,32 @@ Pojedynczy test: `uv run pytest tests/test_smoke.py::test_package_is_importable 
 - Drift: `drift.py` parsuje events.ts regexami i sprawdza sam siebie (EVENTS == klucze EVENT_CATALOG). Ścieżka z `TRACKING_PLAN_PATH`; w CI checkout personal-page fine-grained PAT (`PERSONAL_PAGE_TOKEN`), brak pliku przy `CI` = fail.
 - CI: `.github/workflows/ci.yml` — `quality` (push/PR/cron), `audit` (cron 03:48 Europe/Warsaw, + dispatch, concurrency bez równoległości).
 
+## Backlog: użyteczność w dużym e-commerce
+
+Założenie: nad dataLayer pracuje wiele zespołów frontendowych, a raport czyta analityk.
+Wdrażamy podczas przejścia po projekcie, przy pliku, w którym zmiana powstaje.
+
+1. Raport rozróżnia „scenariusz się nie wykonał” (lokator, timeout) od „dataLayer niezgodny”.
+   12.12.2026 zmiana napisu dała werdykt „Niezgodny z planem”, choć tracking tego nie uzasadniał.
+   (`tests/conftest.py`, `report.py`, szablony)
+2. Właściciel i waga (krytyczne / ostrzeżenie) przy zdarzeniu, w jednym rejestrze z etykietą
+   (dziś `EVENT_LABELS` leży osobno w `report.py`). (`contract.py`, `report.py`)
+3. Adres strony z konfiguracji (`SITE_ORIGIN`, `HOME_URL`, `base_url`): audyt na stagingu
+   i po deployu, nie tylko w nocy. (`contract.py`, scenariusze, `ci.yml`)
+4. E-commerce na lokalnej stronie-atrapie: `items`, `value` = suma `price * quantity`,
+   `currency`, `transaction_id`, `{ecommerce: null}` (dziś kontrakt to odrzuca), dane osobowe
+   w polach tekstowych. (`contract.py`, testy)
+5. Warunkowo: eksport JSON Schema kontraktu, dopiero gdy zespół frontendowy chce walidować
+   pushe we własnych testach.
+6. Raport do przeczytania w minutę: na górze werdykt i tylko problemy; z tabeli zdarzeń znika
+   kolumna „Wystąpiło w scenariuszach” (lista nazw rozpycha wiersz na cały ekran); pushe
+   pokazywane tylko dla nieudanych scenariuszy. Nowy wygląd HTML i MD.
+   (`report.html.j2`, `report.md.j2`, `report.py`, `tests/test_report.py`)
+
+Odrzucone na teraz: historia w BigQuery i dashboard (wróci przy wielu zespołach i przebiegach),
+alerty Slack (mail wystarcza), równoległe workery (zasada 4), Airflow, hity sieciowe,
+samonaprawiające się lokatory.
+
 ## Konwencje
 
 - Python 3.12, uv, pydantic v2, pytest + pytest-playwright, ruff, mypy --strict.
