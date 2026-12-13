@@ -1,3 +1,14 @@
+# Komendy do skopiowania i wklejenia w terminalu (linia bez znaku #):
+#
+# Lista dostępnych skrótów
+#   cd ~/Documents/dev/datalayer-contract-audit && make help
+# Lint, typy i testy jednostkowe
+#   cd ~/Documents/dev/datalayer-contract-audit && make check
+# Scenariusze na pmdata.pl z zablokowanym GTM
+#   cd ~/Documents/dev/datalayer-contract-audit && make e2e
+# Audyt i raport otwierany w Chrome (macOS)
+#   cd ~/Documents/dev/datalayer-contract-audit && make audit-open
+
 .DEFAULT_GOAL := help
 
 -include .env
