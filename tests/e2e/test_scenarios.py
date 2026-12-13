@@ -223,7 +223,8 @@ def test_github_click_from_hero(
     open_home(page)
     before = len(datalayer.pushes())
 
-    page.get_by_role("link", name="Profil na GitHubie").click()
+    # Atrybut, na którym wisi listener, zamiast napisu na przycisku: zmiana copy nie psuje audytu.
+    page.click(".hero-actions [data-github-profile]")
 
     pushes = datalayer.pushes()
     assert [p.payload for p in pushes[before:]] == [
