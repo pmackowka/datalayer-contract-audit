@@ -199,8 +199,8 @@ class ConsentUpdateParams(_Strict):
     ad_user_data: Literal["denied"]
     ad_personalization: Literal["denied"]
     analytics_storage: ConsentState
-    functionality_storage: ConsentState
-    personalization_storage: ConsentState
+    functionality_storage: Literal["granted"]
+    personalization_storage: Literal["granted"]
     security_storage: Literal["granted"]
 
 
