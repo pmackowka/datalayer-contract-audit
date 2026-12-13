@@ -1,3 +1,8 @@
+# Komendy:
+# Oba testy, z nazwami
+#   cd ~/Documents/dev/datalayer-contract-audit && uv run pytest tests/test_smoke.py -v
+# Tylko test przeglądarki
+#   cd ~/Documents/dev/datalayer-contract-audit && uv run pytest tests/test_smoke.py -k chromium
 """Testy dymne: pakiet się importuje, a Chromium faktycznie wstaje.
 
 Drugi test nie dotyka sieci - `set_content` wstrzykuje HTML bezpośrednio do strony.
