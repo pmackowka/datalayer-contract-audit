@@ -54,5 +54,7 @@ Pojedynczy test: `uv run pytest tests/test_smoke.py::test_package_is_importable 
 - Python 3.12, uv, pydantic v2, pytest + pytest-playwright, ruff, mypy --strict.
 - Kod i nazwy po angielsku, komentarze i docstringi po polsku.
 - Scenariusze na żywej stronie oznaczone markerem `e2e`, poza `make check`.
-- Rozbieżność żywej strony z repo (selektor, nazwa, kolejność) = ustalenie audytu, zgłaszaj.
+- Rozbieżność żywej strony z repo (selektor, nazwa, kolejność) = ustalenie audytu, zgłaszaj, ale
+  tylko gdy dotyczy elementu, od którego zależy zdarzenie (np. atrybut `data-*` z listenerem).
+  Sama zmiana napisu lub struktury HTML bez wpływu na dataLayer to nie ustalenie.
 - Bez commitów i pushy bez zgody właściciela.
