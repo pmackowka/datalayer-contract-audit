@@ -68,7 +68,13 @@ OUTCOME_LABELS = {
     "skipped": "pominięty",
 }
 SEVERITY_LABELS: dict[Severity, str] = {"critical": "krytyczne", "warning": "ostrzeżenie"}
-SYNC_LABELS = {True: "tak", False: "nie", None: "nie sprawdzono"}
+DocsState = Literal["ok", "bad", "incomplete"]
+DOCS_STATES: dict[bool | None, DocsState] = {True: "ok", False: "bad", None: "incomplete"}
+DOCS_LABELS: dict[DocsState, str] = {
+    "ok": "Zgodne",
+    "bad": "Niezgodne",
+    "incomplete": "Nie sprawdzono",
+}
 
 
 def classify_failure(error: BaseException) -> Literal["failed", "not_run"]:
@@ -180,8 +186,12 @@ class AuditReport(BaseModel):
     plan_in_sync: bool | None = None
 
     @property
-    def plan_sync_label(self) -> str:
-        return SYNC_LABELS[self.plan_in_sync]
+    def docs_state(self) -> DocsState:
+        return DOCS_STATES[self.plan_in_sync]
+
+    @property
+    def docs_label(self) -> str:
+        return DOCS_LABELS[self.docs_state]
 
     @property
     def generated_at_label(self) -> str:
@@ -270,6 +280,16 @@ class AuditReport(BaseModel):
             for s in self.scenarios
             if s.outcome != "passed"
         ]
+        if self.plan_in_sync is False:
+            found.append(
+                Problem(
+                    severity="warning",
+                    owner="analityka",
+                    subject="events.ts",
+                    what="kontrakt niezgodny z dokumentacją",
+                    detail="",
+                )
+            )
         return sorted(found, key=lambda p: p.severity != "critical")
 
     @computed_field  # type: ignore[prop-decorator]
@@ -328,10 +348,11 @@ def push_records(pushes: Sequence[CapturedPush]) -> list[PushRecord]:
 # czytają ten słownik, więc nie mogą się rozjechać w nazwach sekcji ani kolumn.
 TEXT: dict[str, str] = {
     "title": "Audyt dataLayer",
-    "verdict_ok": "Zgodny z planem",
-    "verdict_bad": "Niezgodny z planem",
+    "verdict_ok": "Zgodne",
+    "verdict_bad": "Niezgodne",
     "verdict_incomplete": "Audyt niepełny",
-    "plan_sync": "Kontrakt zgodny z events.ts",
+    "docs_check": "Dokumentacja (events.ts) ↔ kontrakt",
+    "site_check": "Strona ↔ kontrakt",
     "problems": "Problemy",
     "no_problems": "Brak problemów",
     "col_severity": "Waga",

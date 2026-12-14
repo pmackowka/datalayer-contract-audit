@@ -120,7 +120,22 @@ def test_full_run_passes() -> None:
     r = report(scenario("wszystko", FULL_PLAN))
     assert r.verdict == "ok"
     assert r.problems == []
-    assert "✅ Zgodny z planem" in render_markdown(r)
+    assert "Strona ↔ kontrakt: ✅ **Zgodne**" in render_markdown(r)
+
+
+@pytest.mark.parametrize(
+    ("in_sync", "docs", "problems"),
+    [(True, "✅ **Zgodne**", 0), (False, "❌ **Niezgodne**", 1), (None, "⚠️ **Nie sprawdzono**", 0)],
+    ids=["zgodna", "rozjechana", "bez pliku"],
+)
+def test_docs_and_site_are_two_separate_results(
+    in_sync: bool | None, docs: str, problems: int
+) -> None:
+    r = report(scenario("wszystko", FULL_PLAN)).model_copy(update={"plan_in_sync": in_sync})
+    md = render_markdown(r)
+    assert f"1. Dokumentacja (events.ts) ↔ kontrakt: {docs}" in md
+    assert "2. Strona ↔ kontrakt: ✅ **Zgodne**" in md
+    assert [p.subject for p in r.problems] == ["events.ts"] * problems
 
 
 def test_html_escapes_payload_from_the_page() -> None:
