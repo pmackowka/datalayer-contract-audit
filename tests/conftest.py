@@ -2,6 +2,14 @@
 
 Raport powstaje tylko, gdy ustawiona jest zmienna AUDIT_REPORT_DIR (robi to `make audit`).
 Zwykłe `make check` i `make e2e` niczego nie zapisują.
+
+Przepływ:
+
+    pytest uruchamia test w przeglądarce
+    ┌ → context i datalayer      ◀ TU JESTEŚ: wejście do tests/conftest.py
+    │ → osłona i podsłuch        guard.py, capture.py
+    └ → wynik, pushe, blokady    zbierane po każdym teście
+      → report.py                raport, tylko przy `make audit`
 """
 
 import os
