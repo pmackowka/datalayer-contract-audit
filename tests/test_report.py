@@ -1,4 +1,14 @@
-"""Raport bez przeglądarki: liczenie wskaźników, statusy zdarzeń i bezpieczeństwo widoków."""
+"""Raport bez przeglądarki: liczenie wskaźników, statusy zdarzeń i bezpieczeństwo widoków.
+
+Przepływ:
+
+    report.py i oba szablony
+    ┌ → click(), scenario()      ◀ TU JESTEŚ: wejście do test_report.py
+    │ → AuditReport              wymyślone wyniki, bez przeglądarki
+    │ → render_html/markdown()   oba widoki
+    └ → asercje                  liczby, werdykt, bezpieczeństwo
+      → make check i CI          zielono albo czerwono
+"""
 
 import json
 from datetime import UTC, datetime
