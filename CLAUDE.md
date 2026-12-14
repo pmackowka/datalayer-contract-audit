@@ -14,7 +14,7 @@ uruchamianie. Mechanizmy mają być wyjaśnione, nie tylko użyte.
 - `src/layouts/BaseLayout.astro` — Consent Mode v2 (`gtag('consent','default')`,
   `gtag('set', …)`, `window.applyConsent`), first-party loader GTM — ścieżka tylko w `.env`/sekrecie `GTM_LOADER_GLOB`, nigdy w repo,
   delegowany listener `linkedin_click`, listener `github_click` na `a[data-github-profile]`.
-- Komponenty: `ConsentBanner`, `EmailReveal`, `ChatWidget`, `Header` (hamburger < 960 px).
+- Komponenty: `ConsentBanner`, `EmailReveal`, `ChatWidget`, `Header` (hamburger poniżej 68.75em = 1100 px).
   Selektory z kodu albo z żywego DOM — nigdy zgadywane.
 
 ## Twarde zasady (strona jest produkcyjna)
@@ -45,39 +45,37 @@ Pojedynczy test: `uv run pytest tests/test_smoke.py::test_package_is_importable 
 - Nawigacje wychodzące anulowane przez `preventDefault` na window — sam abort route niszczy dokument.
 - Jeden pakiet zamiast workspace uv, bo kontrakt jest jeden.
 - Raport: `report.py` (AuditReport liczy wszystko, widoki tylko formatują) + `report.html.j2` i `report.md.j2` (lustra; teksty tylko w `TEXT`, test symetrii pilnuje obu). Spięcie z pytest w `tests/conftest.py` przez StashKey + `pytest_sessionfinish`, włączane zmienną `AUDIT_REPORT_DIR` (`make audit`). pytest-html świadomie pominięty.
+- Raport daje dwa wyniki: dokumentacja ↔ kontrakt i strona ↔ kontrakt. `classify_failure` rozdziela `failed` (złe dane) od `not_run` (scenariusz utknął, werdykt „Audyt niepełny”). Właściciel, waga i etykieta zdarzenia w `EVENT_SPECS`.
+- W `reports/` zostają trzy ostatnie przebiegi (`KEEP_REPORTS`).
+- Po zgodzie scenariusz sprawdza, że loader GTM został zablokowany; inaczej przerywa sesję.
 - Warstwa sieciowa (hity GA4) świadomie poza zakresem: audyt dotyczy wyłącznie dataLayer, GTM zawsze zablokowany.
-- Drift: `drift.py` parsuje events.ts regexami i sprawdza sam siebie (EVENTS == klucze EVENT_CATALOG). Ścieżka z `TRACKING_PLAN_PATH`; w CI checkout personal-page fine-grained PAT (`PERSONAL_PAGE_TOKEN`), brak pliku przy `CI` = fail.
-- CI: `.github/workflows/ci.yml` — `quality` (push/PR/cron), `audit` (cron 03:48 Europe/Warsaw, + dispatch, concurrency bez równoległości).
+- Drift: `drift.py` parsuje events.ts regexami i sprawdza sam siebie (EVENTS == klucze EVENT_CATALOG, nieczytelna linia = błąd parsera). Ścieżka z `TRACKING_PLAN_PATH`; w CI checkout personal-page fine-grained PAT (`PERSONAL_PAGE_TOKEN`), brak pliku przy `CI` = fail testu.
+- CI: `.github/workflows/ci.yml`: `quality` (push, PR, cron, ręcznie) → `audit` (cron 03:48 Europe/Warsaw i ręcznie, rusza także po czerwonym `quality`, concurrency bez równoległości) → `pages`.
+- Inny adres strony: `PYTEST_BASE_URL` (w CI wejście `base_url`); taki przebieg nie publikuje na Pages.
 
 ## Przejście po plikach
 
-- Po słowie „dalej” ZAWSZE odpowiadaj zgodnie z `WZORZEC-OUTPUTU.md` (lokalny plik poza
-  gitem). Przeczytaj go przed odpowiedzią, nie odtwarzaj formatu z pamięci.
-- Jeden krok = jeden plik. „dalej” kończy krok: najpierw commit i push skończonego pliku,
-  potem następny. Do plików nie dodajemy komentarzy objaśniających ani nagłówków z komendami,
-  poza krótkim diagramem „Przepływ:” na górze pliku.
+- Zakończone 2026-12-14 (27 z 27). Zasady z `WZORZEC-OUTPUTU.md` (lokalny plik poza gitem) wracają
+  tylko, gdy właściciel zacznie przejście od nowa.
+- Do plików nie dodajemy komentarzy objaśniających ani nagłówków z komendami, poza krótkim
+  diagramem „Przepływ:” na górze pliku i opisami jobów w `ci.yml`.
 
 ## Backlog: użyteczność w dużym e-commerce
 
 Założenie: nad dataLayer pracuje wiele zespołów frontendowych, a raport czyta analityk.
-Wdrażamy podczas przejścia po projekcie, przy pliku, w którym zmiana powstaje.
+Punkty 1, 2, 3 i 6 są zrobione; numery zostają.
 
-1. Raport rozróżnia „scenariusz się nie wykonał” (lokator, timeout) od „dataLayer niezgodny”.
-   12.12.2026 zmiana napisu dała werdykt „Niezgodny z planem”, choć tracking tego nie uzasadniał.
-   (`tests/conftest.py`, `report.py`, szablony)
-2. Właściciel i waga (krytyczne / ostrzeżenie) przy zdarzeniu, w jednym rejestrze z etykietą
-   (dziś `EVENT_LABELS` leży osobno w `report.py`). (`contract.py`, `report.py`)
-3. Adres strony z konfiguracji (`SITE_ORIGIN`, `HOME_URL`, `base_url`): audyt na stagingu
-   i po deployu, nie tylko w nocy. (`contract.py`, scenariusze, `ci.yml`)
+- `assert articles` w `test_scenarios.py`: pusta lista wpisów daje w raporcie „dataLayer niezgodny”,
+  a to błąd scenariusza.
+- Brak testu, że nowa karta z `context.new_page()` ma osłonę.
+- Niesprawdzone na żywo: audyt pod innym adresem. Na localhost strona nie ładuje GTM, więc
+  scenariusze ze zgodą tam nie przejdą.
+
 4. E-commerce na lokalnej stronie-atrapie: `items`, `value` = suma `price * quantity`,
    `currency`, `transaction_id`, `{ecommerce: null}` (dziś kontrakt to odrzuca), dane osobowe
    w polach tekstowych. (`contract.py`, testy)
 5. Warunkowo: eksport JSON Schema kontraktu, dopiero gdy zespół frontendowy chce walidować
    pushe we własnych testach.
-6. Raport do przeczytania w minutę: na górze werdykt i tylko problemy; z tabeli zdarzeń znika
-   kolumna „Wystąpiło w scenariuszach” (lista nazw rozpycha wiersz na cały ekran); scenariusze
-   zwinięte, po rozwinięciu kroki robota i pushe (od 2026-12-14). Nowy wygląd HTML i MD.
-   (`report.html.j2`, `report.md.j2`, `report.py`, `tests/test_report.py`)
 
 Odrzucone na teraz: historia w BigQuery i dashboard (wróci przy wielu zespołach i przebiegach),
 alerty Slack (mail wystarcza), równoległe workery (zasada 4), Airflow, hity sieciowe,
@@ -91,4 +89,4 @@ samonaprawiające się lokatory.
 - Rozbieżność żywej strony z repo (selektor, nazwa, kolejność) = ustalenie audytu, zgłaszaj, ale
   tylko gdy dotyczy elementu, od którego zależy zdarzenie (np. atrybut `data-*` z listenerem).
   Sama zmiana napisu lub struktury HTML bez wpływu na dataLayer to nie ustalenie.
-- Bez commitów i pushy bez zgody właściciela (w przejściu po plikach zgodą jest „dalej”).
+- Bez commitów i pushy bez zgody właściciela („ok” albo „dalej”).
