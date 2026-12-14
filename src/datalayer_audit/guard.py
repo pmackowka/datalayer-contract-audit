@@ -21,6 +21,9 @@ GTM_LOADER_ENV = "GTM_LOADER_GLOB"
 # z testów zaśmiecałyby limit zapytań prawdziwych użytkowników. Blokada sprawia,
 # że nawet przypadkowy submit nie wyjdzie z przeglądarki. Twarda zasada 2.
 TWIN_API = "**/api/twin**"
+GOOGLE = re.compile(
+    r"^https?://([^/]+\.)?(googletagmanager\.com|google-analytics\.com|analytics\.google\.com)(/|$)"
+)
 # Host linkedin.com / github.com albo dowolna ich subdomena. Twarda zasada 3.
 LINKEDIN = re.compile(r"^https?://([^/]+\.)?linkedin\.com(/|$)")
 GITHUB = re.compile(r"^https?://([^/]+\.)?github\.com(/|$)")
@@ -94,6 +97,7 @@ class NetworkGuard:
     def install(self, context: BrowserContext) -> None:
         context.add_init_script(NAV_GUARD_JS)
         context.route(self.gtm_glob, self._aborter("loader GTM"))
+        context.route(GOOGLE, self._aborter("Google Analytics"))
         context.route(LINKEDIN, self._aborter("LinkedIn"))
         context.route(GITHUB, self._aborter("GitHub"))
         context.route(TWIN_API, self._aborter("czat AI"))
