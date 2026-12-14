@@ -75,6 +75,21 @@ DOCS_LABELS: dict[DocsState, str] = {
     "bad": "Niezgodne",
     "incomplete": "Nie sprawdzono",
 }
+DOCS_MEANINGS: dict[DocsState, str] = {
+    "ok": "Zdarzenia i parametry z events.ts są takie same jak w kontrakcie, "
+    "więc audyt sprawdza aktualny plan.",
+    "bad": "Plan strony i kontrakt mają inne zdarzenia lub parametry, "
+    "więc audyt może coś przeoczyć: trzeba zaktualizować kontrakt.",
+    "incomplete": "Zabrakło pliku events.ts, więc nie wiadomo, czy kontrakt jest aktualny.",
+}
+SITE_MEANINGS: dict[Literal["ok", "bad", "incomplete"], str] = {
+    "ok": "Robot przeklikał stronę i do dataLayer trafiło to, czego wymaga kontrakt, "
+    "więc GTM dostaje poprawne dane.",
+    "bad": "Strona wysłała coś innego niż wymaga kontrakt albo czegoś nie wysłała: "
+    "lista problemów mówi co i kto to naprawia.",
+    "incomplete": "Część scenariuszy utknęła, więc o części zdarzeń nic nie wiadomo: "
+    "najpierw trzeba naprawić scenariusz.",
+}
 
 
 def classify_failure(error: BaseException) -> Literal["failed", "not_run"]:
@@ -160,6 +175,13 @@ class Metric(BaseModel):
     hint: str
     numerator: int
     denominator: int
+    if_full: str
+    if_not: str
+
+    @property
+    def meaning(self) -> str:
+        full = self.denominator > 0 and self.numerator == self.denominator
+        return self.if_full if full else self.if_not
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -192,6 +214,14 @@ class AuditReport(BaseModel):
     @property
     def docs_label(self) -> str:
         return DOCS_LABELS[self.docs_state]
+
+    @property
+    def docs_meaning(self) -> str:
+        return DOCS_MEANINGS[self.docs_state]
+
+    @property
+    def site_meaning(self) -> str:
+        return SITE_MEANINGS[self.verdict]
 
     @property
     def generated_at_label(self) -> str:
@@ -302,6 +332,9 @@ class AuditReport(BaseModel):
                 key="plan_coverage",
                 label="Pokrycie planu",
                 hint="zdarzenia z planu odpalone poprawnie co najmniej raz",
+                if_full="Żadnego zdarzenia z planu nie brakuje.",
+                if_not="Któreś zdarzenie nie przyszło, przyszło z błędem albo go nie "
+                "sprawdzono: w GA4 grozi dziura w danych.",
                 numerator=sum(e.status == "ok" for e in plan_rows),
                 denominator=len(plan_rows),
             ),
@@ -309,6 +342,8 @@ class AuditReport(BaseModel):
                 key="contract",
                 label="Zgodność z kontraktem",
                 hint="pushe przechodzące walidację, łącznie z komendami gtag",
+                if_full="Każdy wpis w dataLayer ma dozwolone pola, typy i wartości.",
+                if_not="Część wpisów ma złe pola albo wartości, więc GTM dostaje błędne dane.",
                 numerator=sum(p.contract_error is None for p in pushes),
                 denominator=len(pushes),
             ),
@@ -316,6 +351,9 @@ class AuditReport(BaseModel):
                 key="scenarios",
                 label="Scenariusze zielone",
                 hint="scenariusze, w których kolejność i parametry są zgodne z planem",
+                if_full="Każda ścieżka użytkownika dała oczekiwane zdarzenia we "
+                "właściwej kolejności.",
+                if_not="Któraś ścieżka działa inaczej niż powinna albo robot na niej utknął.",
                 numerator=sum(s.outcome == "passed" for s in self.scenarios),
                 denominator=len(self.scenarios),
             ),
@@ -355,6 +393,7 @@ TEXT: dict[str, str] = {
     "site_check": "Strona ↔ kontrakt",
     "problems": "Problemy",
     "no_problems": "Brak problemów",
+    "no_problems_hint": "Gdyby coś się nie zgadzało, byłaby tu lista z wagą i właścicielem.",
     "col_severity": "Waga",
     "col_owner": "Właściciel",
     "col_subject": "Czego dotyczy",

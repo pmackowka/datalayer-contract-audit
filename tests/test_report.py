@@ -138,6 +138,19 @@ def test_docs_and_site_are_two_separate_results(
     assert [p.subject for p in r.problems] == ["events.ts"] * problems
 
 
+def test_every_result_says_what_it_means() -> None:
+    good = report(scenario("wszystko", FULL_PLAN))
+    stuck = report(scenario("czat", [], "not_run"))
+    for r in (good, stuck):
+        sentences = [r.docs_meaning, r.site_meaning, *(m.meaning for m in r.metrics)]
+        for view in (render_markdown(r), render_html(r)):
+            for sentence in sentences:
+                assert sentence in view
+    assert good.site_meaning != stuck.site_meaning
+    assert [m.meaning for m in good.metrics] == [m.if_full for m in good.metrics]
+    assert [m.meaning for m in stuck.metrics] == [m.if_not for m in stuck.metrics]
+
+
 def test_html_escapes_payload_from_the_page() -> None:
     # outbound_url pochodzi z href na stronie - może zawierać dowolny tekst, także HTML.
     evil = click("linkedin_click", outbound_url="<script>alert(1)</script>")

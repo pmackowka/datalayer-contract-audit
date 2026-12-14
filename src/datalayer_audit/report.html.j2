@@ -46,6 +46,7 @@
   .tile .value { font-size: 32px; font-weight: 650; font-variant-numeric: tabular-nums; }
   .tile .count { color: var(--muted); font-size: 13px; margin-left: 6px; }
   .tile .hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .tile .meaning { font-size: 14px; margin-top: 8px; }
   .bar { height: 8px; background: var(--track); border-radius: 4px; overflow: hidden; margin-top: 8px; }
   .bar > span { display: block; height: 100%; background: var(--ok); }
   .bar.partial > span { background: var(--bad); }
@@ -83,8 +84,8 @@
     {{ r.base_url }} · {{ r.generated_at_label }}
   </p>
   <ol class="checks">
-    <li>{{ t.docs_check }} <span class="verdict {{ r.docs_state }}">{{ r.docs_label }}</span></li>
-    <li>{{ t.site_check }} <span class="verdict {{ r.verdict }}">{{ t["verdict_" ~ r.verdict] }}</span></li>
+    <li>{{ t.docs_check }} <span class="verdict {{ r.docs_state }}">{{ r.docs_label }}</span><div class="small">{{ r.docs_meaning }}</div></li>
+    <li>{{ t.site_check }} <span class="verdict {{ r.verdict }}">{{ t["verdict_" ~ r.verdict] }}</span><div class="small">{{ r.site_meaning }}</div></li>
   </ol>
 
   {% if r.problems %}
@@ -107,6 +108,7 @@
   </div>
   {% else %}
   <h2>{{ t.no_problems }}</h2>
+  <p class="small">{{ t.no_problems_hint }}</p>
   {% endif %}
 
   <h2>{{ t.metrics }}</h2>
@@ -117,6 +119,7 @@
       <div><span class="value">{{ m.percent_label }}</span><span class="count">{{ m.numerator }} z {{ m.denominator }}</span></div>
       <div class="bar {{ '' if m.numerator == m.denominator and m.denominator else 'partial' }}"><span style="width: {{ m.percent }}%"></span></div>
       <div class="hint">{{ m.hint }}</div>
+      <div class="meaning">{{ m.meaning }}</div>
     </div>
   {% endfor %}
   </div>

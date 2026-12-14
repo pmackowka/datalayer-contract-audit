@@ -15,8 +15,8 @@
 {% set icons = {"ok": "✅", "bad": "❌", "incomplete": "⚠️"} %}
 {{ r.generated_at_label }}
 
-1. {{ t.docs_check }}: {{ icons[r.docs_state] }} **{{ r.docs_label }}**
-2. {{ t.site_check }}: {{ icons[r.verdict] }} **{{ t["verdict_" ~ r.verdict] }}**
+1. {{ t.docs_check }}: {{ icons[r.docs_state] }} **{{ r.docs_label }}**<br>{{ r.docs_meaning }}
+2. {{ t.site_check }}: {{ icons[r.verdict] }} **{{ t["verdict_" ~ r.verdict] }}**<br>{{ r.site_meaning }}
 
 {% if r.problems %}
 ## {{ t.problems }}
@@ -28,6 +28,8 @@
 {% endfor %}
 {% else %}
 ## {{ t.no_problems }}
+
+{{ t.no_problems_hint }}
 {% endif %}
 
 ## {{ t.metrics }}
@@ -35,7 +37,7 @@
 | Wskaźnik | Wynik | Co znaczy |
 |---|---|---|
 {% for m in r.metrics %}
-| {{ m.label }} | **{{ m.percent_label }}** ({{ m.numerator }} z {{ m.denominator }}) | {{ m.hint }} |
+| {{ m.label }} | **{{ m.percent_label }}** ({{ m.numerator }} z {{ m.denominator }}) | {{ m.hint }}<br>**{{ m.meaning }}** |
 {% endfor %}
 
 ## {{ t.events }}
