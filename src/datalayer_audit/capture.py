@@ -1,4 +1,13 @@
-"""Przechwytywanie pushy dataLayer z przeglądarki sterowanej przez Playwright."""
+"""Przechwytywanie pushy dataLayer z przeglądarki sterowanej przez Playwright.
+
+Przepływ:
+
+    tests/conftest.py             tworzy DataLayerSpy(page)
+    ┌ → wstrzyknięcie capture.js  ◀ TU JESTEŚ: wejście do capture.py
+    │ → pushes()                  odczytuje log i sprawdza podsłuch
+    └ → lista CapturedPush        numer, czas, treść
+      → checks.py, report.py      walidacja przez contract.py
+"""
 
 from dataclasses import dataclass
 from importlib.resources import files
