@@ -1,6 +1,7 @@
 {#- Lustro report.html.j2: te same sekcje, ta sama kolejność, teksty ze słownika TEXT.
     <details> to HTML, który GitHub renderuje w Markdownie - scenariusze zwijają się
     tak jak w raporcie HTML, a nieudane są rozwinięte (atrybut open). #}
+{% macro safe(text) %}{{ text | cell | replace("<", "&lt;") | replace("[", "\\[") }}{% endmacro %}
 # {{ t.title }} — {{ r.base_url }}
 
 **{{ {"ok": "✅", "bad": "❌", "incomplete": "⚠️"}[r.verdict] }} {{ t["verdict_" ~ r.verdict] }}** · {{ r.generated_at_label }} · {{ t.plan_sync }}: {{ r.plan_sync_label }}
@@ -11,7 +12,7 @@
 | {{ t.col_severity }} | {{ t.col_owner }} | {{ t.col_subject }} | {{ t.col_what }} | {{ t.col_detail }} |
 |---|---|---|---|---|
 {% for p in r.problems %}
-| **{{ severity_labels[p.severity] }}** | {{ p.owner }} | {{ p.subject | cell }} | {{ p.what }} | {{ p.detail | cell or "—" }} |
+| **{{ severity_labels[p.severity] }}** | {{ p.owner }} | {{ safe(p.subject) }} | {{ p.what }} | {{ safe(p.detail) or "—" }} |
 {% endfor %}
 {% else %}
 ## {{ t.no_problems }}
@@ -30,7 +31,7 @@
 | {{ t.col_event }} | {{ t.col_label }} | {{ t.col_owner }} | {{ t.col_severity }} | {{ t.col_fired }} | {{ t.col_valid }} | {{ t.col_status }} |
 |---|---|---|---|--:|--:|---|
 {% for e in r.events %}
-| `{{ e.event }}` | {{ e.label }} | {{ e.owner }} | {{ severity_labels[e.severity] }} | {{ e.fired }} | {{ e.valid }} | {{ status_labels[e.status] }} |
+| `{{ e.event | cell | replace("`", "'") }}` | {{ e.label }} | {{ e.owner }} | {{ severity_labels[e.severity] }} | {{ e.fired }} | {{ e.valid }} | {{ status_labels[e.status] }} |
 {% endfor %}
 
 ## {{ t.scenarios }}
@@ -40,13 +41,13 @@
 <summary>{{ "❌" if s.has_problem else "✅" }} {{ outcome_labels[s.outcome] }} · {{ s.title }} · {{ s.pushes | length }} {{ t.pushes }} · {{ "%.1f" | format(s.duration_s) }} s</summary>
 
 {% if s.failure %}
-```text
+~~~~~~text
 {{ s.failure }}
-```
+~~~~~~
 
 {% endif %}
 {% for p in s.pushes if s.has_problem %}
-- #{{ p.index }} · {{ "%.0f" | format(p.t_ms) }} ms · `{{ p.payload | tojson }}`{% if p.contract_error %}<br>❌ {{ p.contract_error }}{% endif %}
+- #{{ p.index }} · {{ "%.0f" | format(p.t_ms) }} ms · `{{ p.payload | tojson | replace("`", "\\u0060") }}`{% if p.contract_error %}<br>❌ {{ safe(p.contract_error) }}{% endif %}
 
 {% endfor %}
 {% if s.blocked_requests %}
