@@ -37,8 +37,9 @@ def returning_user(page: Page) -> Callable[..., None]:
             "ts": "2026-01-01T00:00:00Z",
             "v": 1,
         }
+        key, value = json.dumps(CONSENT_KEY), json.dumps(json.dumps(prefs))
         page.add_init_script(
-            f"localStorage.setItem({json.dumps(CONSENT_KEY)}, {json.dumps(json.dumps(prefs))});"
+            f"if (localStorage.getItem({key}) === null) localStorage.setItem({key}, {value});"
         )
 
     return apply
