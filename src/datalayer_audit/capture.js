@@ -1,3 +1,12 @@
+// Przepływ:
+//
+//     strona: dataLayer.push() / gtag()
+//   ┌ → hookedPush()      ◀ TU JESTEŚ: wejście do capture.js
+//   │ → snapshot()        kopia pusha, `arguments` → tablica
+//   └ → log               lista zapisanych pushy
+//     → capture.py        odczytuje log z Pythona
+//     → contract.py       sprawdza każdy push
+//
 // Init script: Playwright wstrzykuje go do każdego dokumentu PRZED pierwszym skryptem strony.
 // Dzięki temu dataLayer, który zastanie strona, jest już naszą tablicą z podsłuchanym push.
 // Strona robi `window.dataLayer = window.dataLayer || []`, więc przejmuje nasz obiekt.
