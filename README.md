@@ -60,7 +60,7 @@ strony (np. staging) podaje zmienna `PYTEST_BASE_URL`.
 ```bash
 make audit-open   # scenariusze + raport w reports/, otwiera Chrome
 make audit        # to samo bez przeglądarki (tak działa CI)
-make e2e          # same scenariusze, pushe w terminalu
+make e2e          # same scenariusze, bez raportu
 make e2e-headed   # widoczne okno, pauza 500 ms
 make help         # pełna lista
 ```
