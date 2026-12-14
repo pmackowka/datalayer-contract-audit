@@ -460,8 +460,14 @@ def render_markdown(report: AuditReport) -> str:
     return _MD.render(_context(report)).rstrip() + "\n"
 
 
+KEEP_REPORTS = 3
+
+
 def write_report(report: AuditReport, out_dir: Path) -> list[Path]:
-    """Zapisuje JSON (źródło) i oba widoki. Zwraca ścieżki w kolejności: json, md, html."""
+    """Zapisuje JSON (źródło) i oba widoki. Zwraca ścieżki w kolejności: json, md, html.
+
+    W katalogu zostają raporty z KEEP_REPORTS ostatnich przebiegów, starsze są kasowane.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
     # Data z godziną: dwa przebiegi tego samego dnia nie nadpisują się nawzajem.
     stem = f"audit-{report.generated_at:%Y-%m-%d-%H%M%S}"
@@ -469,4 +475,7 @@ def write_report(report: AuditReport, out_dir: Path) -> list[Path]:
     paths[0].write_text(report.model_dump_json(indent=2), encoding="utf-8")
     paths[1].write_text(render_markdown(report), encoding="utf-8")
     paths[2].write_text(render_html(report), encoding="utf-8")
+    for old in sorted(out_dir.glob("audit-*.html"))[:-KEEP_REPORTS]:
+        for ext in ("json", "md", "html"):
+            old.with_suffix(f".{ext}").unlink(missing_ok=True)
     return paths

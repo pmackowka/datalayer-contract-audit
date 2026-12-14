@@ -87,7 +87,8 @@ make e2e-headed   # widoczne okno, pauza 500 ms
 make help         # pełna lista
 ```
 
-Te komendy działają tylko lokalnie i nie zmieniają publicznego raportu.
+Te komendy działają tylko lokalnie i nie zmieniają publicznego raportu. W `reports/` zostają
+raporty z trzech ostatnich przebiegów.
 
 ## Werdykty w raporcie
 

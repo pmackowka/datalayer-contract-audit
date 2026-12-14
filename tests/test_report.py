@@ -253,6 +253,19 @@ def test_write_report_creates_json_source_and_two_views(tmp_path: Path) -> None:
     assert {m["key"] for m in data["metrics"]} == {"plan_coverage", "contract", "scenarios"}
 
 
+def test_write_report_keeps_only_three_newest_runs(tmp_path: Path) -> None:
+    for day in (1, 2, 3):
+        for ext in ("json", "md", "html"):
+            (tmp_path / f"audit-2026-09-0{day}-000000.{ext}").touch()
+    (tmp_path / "notatki.md").touch()
+
+    write_report(report(scenario("czat", [click("chat_open")])), tmp_path)
+
+    runs = ("2026-09-02-000000", "2026-09-03-000000", "2026-10-01-123005")
+    kept = [f"audit-{run}.{ext}" for run in runs for ext in ("html", "json", "md")]
+    assert sorted(p.name for p in tmp_path.iterdir()) == [*kept, "notatki.md"]
+
+
 def test_green_scenario_with_invalid_push_is_still_a_problem() -> None:
     # Scenariusz może przejść (sekwencja się zgadza), a push i tak łamać kontrakt -
     # raport ma to pokazać, mimo że test jest zielony.
