@@ -14,16 +14,6 @@ Tracking psuje się po cichu: ktoś zmienia komponent albo baner zgód, strona d
 znika konwersja. Wychodzi to po tygodniach, gdy danych nie da się odzyskać. Ten projekt
 sprawdza to codziennie, bez klikania w GTM Preview.
 
-## Jak to działa
-
-1. **Kontrakt:** tracking plan strony (`events.ts`) przepisany na modele pydantic.
-2. **Podsłuch:** skrypt wstrzyknięty przed kodem strony zapisuje każdy `dataLayer.push`.
-3. **Scenariusze:** testy klikają zgody, e-mail, LinkedIn, GitHuba, czat, menu i stopkę artykułu.
-4. **Raport:** JSON, z którego powstają HTML i Markdown.
-
-Porównanie z `events.ts` obejmuje tylko nazwy zdarzeń i parametrów.
-Diagramy: [`uml-diagram.md`](uml-diagram.md).
-
 ## Jak wygląda wykryta regresja
 
 Przykład syntetyczny: `linkedin_click` bez wymaganego `outbound_url`. Zdarzenie nadal jest
@@ -49,45 +39,19 @@ cp .env.example .env   # wpisz GTM_LOADER_GLOB: wzorzec ścieżki loadera GTM (e
 
 ## GitHub Actions
 
-Ta komenda uruchamia w chmurze `make check` (job `quality`), potem `make audit` (job `audit`)
-i publikuje nowy raport (job `pages`), na kodzie z gałęzi `main`. Komendy lokalne publicznego
-raportu nie zmieniają.
+Ta komenda uruchamia w chmurze `make check`, potem `make audit` i publikuje raport. Komendy
+lokalne publicznego raportu nie zmieniają.
 
 ```bash
 gh workflow run CI -R pmackowka/datalayer-contract-audit
 ```
 
-- **Co noc o 3:48 i przez „Run workflow”:** wszystkie trzy joby.
-- **Push do tego repo:** tylko `quality`, bo zmiana kodu to nie powód, żeby odwiedzać produkcję.
+- **Automatycznie:** całość co noc o 3:48, a przy pushu tylko `make check`.
 - **Deploy strony** niczego nie uruchamia; bez czekania na noc służy komenda wyżej.
-- **Porażka:** mail od GitHuba, raport w summary i w artefakcie (30 dni). Trace nie jest
+- **Porażka:** mail od GitHuba, raport w summary i artefakcie (30 dni). Trace nie jest
   wysyłany, bo zawiera adres e-mail.
-- **Sekrety:** `GTM_LOADER_GLOB` i `PERSONAL_PAGE_TOKEN` (tylko odczyt `personal-page`, ważny do
-  01.10.2027; po wygaśnięciu `quality` pada, a raport pokazuje „Nie sprawdzono”).
+- **Sekrety:** `GTM_LOADER_GLOB` i `PERSONAL_PAGE_TOKEN` (ważny do 01.10.2027).
 - **Cron:** GitHub wyłącza go po 60 dniach bez aktywności w repo.
-
-## E-commerce (na atrapie sklepu)
-
-pmdata.pl nie sprzedaje, więc kontrakt `purchase` sprawdzają testy na lokalnej atrapie: `value` =
-suma `price * quantity`, brak e-maili w polach, `{ecommerce: null}` przed zakupem i ten sam
-`transaction_id` wysłany dwa razy.
-
-## Werdykty w raporcie
-
-1. **Dokumentacja (`events.ts`) ↔ kontrakt:** Zgodne, Niezgodne albo Nie sprawdzono (brak pliku).
-2. **Strona ↔ kontrakt:**
-   - **Zgodne:** wszystkie 8 zdarzeń, każdy push (także `gtag`) i każdy scenariusz bez błędu.
-   - **Niezgodne:** dane w dataLayer odbiegają od kontraktu.
-   - **Audyt niepełny:** scenariusz utknął (np. timeout), więc o jego zdarzeniach nic nie wiadomo.
-
-Niżej są problemy z wagą i tym, kto naprawia, krytyczne pierwsze, a pod nimi trzy wskaźniki:
-pokrycie planu, zgodność z kontraktem i scenariusze.
-
-## Bezpieczeństwo produkcji
-
-Loader GTM, domeny Google i czat są blokowane, zanim żądanie opuści przeglądarkę. Kliknięcia
-w LinkedIn, GitHuba i `mailto:` są anulowane. Scenariusze idą sekwencyjnie. Raport pokazuje
-tylko kategorię i domenę zablokowanego żądania.
 
 ## Z czego się składa
 
@@ -106,6 +70,35 @@ W nawiasach najbliższy odpowiednik w dbt.
   sygnały Consent Mode znikają.
 - **Nawigacje anuluje kliknięcie, nie tylko blokada sieci.** Zablokowane przejście w tej samej
   karcie pokazuje stronę błędu i podsłuch ginie razem z nią.
+
+## Jak to działa
+
+1. **Kontrakt:** tracking plan strony (`events.ts`) przepisany na modele pydantic.
+2. **Podsłuch:** skrypt wstrzyknięty przed kodem strony zapisuje każdy `dataLayer.push`.
+3. **Scenariusze:** testy klikają zgody, e-mail, LinkedIn, GitHuba, czat, menu i stopkę artykułu.
+4. **Raport:** JSON, z którego powstają HTML i Markdown.
+
+Porównanie z `events.ts` obejmuje tylko nazwy zdarzeń i parametrów.
+Diagramy: [`uml-diagram.md`](uml-diagram.md).
+
+### Czy takie testy da się prowadzić w sklepie?
+
+Tak, z jednym wyjątkiem: samego zakupu nie testujemy na produkcji.
+
+| | Ta strona (pmdata.pl) | Sklep: przeglądanie i koszyk | Sklep: zakup |
+|---|---|---|---|
+| **Gdzie testujemy** | na produkcji | na produkcji | w środowisku testowym, z testową płatnością |
+| **Co robi robot** | zgody, kontakt, czat, menu | lista, karta produktu, koszyk | płatność i strona potwierdzenia |
+| **Jak chronimy dane w analityce** | robot odcina GTM i Google, nie pisze na czacie i nie wychodzi ze strony | to samo, plus pozostałe piksele sklepu | to samo, plus osobna usługa GA4 |
+| **Co trzeba sprawdzić przed startem** | nic: kliknięcia nie tworzą zapisów | rezerwacje towaru i zdarzenia wysyłane przez serwer | czy test nie trafia do magazynu, księgowości i maili |
+| **Stan w tym projekcie** | działa codziennie | niewdrożone | reguły zakupu sprawdzone na atrapie sklepu |
+
+Reguły zakupu: kwota zgadza się z produktami, w danych nie ma e-maili, koszyk w `dataLayer` jest
+czyszczony przed zakupem, a transakcja nie liczy się dwa razy.
+
+## Tak wygląda raport
+
+[![Raport audytu: oba wyniki, lista problemów i trzy wskaźniki](docs/img/report.png)](https://pmackowka.github.io/datalayer-contract-audit/)
 
 ## Licencja
 
