@@ -3,7 +3,19 @@
     tak jak w raporcie HTML, a nieudane są rozwinięte (atrybut open). #}
 # {{ t.title }} — {{ r.base_url }}
 
-**{{ "✅ " ~ t.verdict_ok if r.passed else "❌ " ~ t.verdict_bad }}** · {{ r.generated_at_label }} · {{ t.plan_sync }}: {{ r.plan_sync_label }}
+**{{ {"ok": "✅", "bad": "❌", "incomplete": "⚠️"}[r.verdict] }} {{ t["verdict_" ~ r.verdict] }}** · {{ r.generated_at_label }} · {{ t.plan_sync }}: {{ r.plan_sync_label }}
+
+{% if r.problems %}
+## {{ t.problems }}
+
+| {{ t.col_severity }} | {{ t.col_owner }} | {{ t.col_subject }} | {{ t.col_what }} | {{ t.col_detail }} |
+|---|---|---|---|---|
+{% for p in r.problems %}
+| **{{ severity_labels[p.severity] }}** | {{ p.owner }} | {{ p.subject | cell }} | {{ p.what }} | {{ p.detail | cell or "—" }} |
+{% endfor %}
+{% else %}
+## {{ t.no_problems }}
+{% endif %}
 
 ## {{ t.metrics }}
 
@@ -15,17 +27,17 @@
 
 ## {{ t.events }}
 
-| {{ t.col_event }} | {{ t.col_label }} | {{ t.col_fired }} | {{ t.col_valid }} | {{ t.col_status }} | {{ t.col_seen_in }} |
-|---|---|--:|--:|---|---|
+| {{ t.col_event }} | {{ t.col_label }} | {{ t.col_owner }} | {{ t.col_severity }} | {{ t.col_fired }} | {{ t.col_valid }} | {{ t.col_status }} |
+|---|---|---|---|--:|--:|---|
 {% for e in r.events %}
-| `{{ e.event }}` | {{ e.label }} | {{ e.fired }} | {{ e.valid }} | {{ status_labels[e.status] }} | {{ e.scenarios | join(", ") or "—" }} |
+| `{{ e.event }}` | {{ e.label }} | {{ e.owner }} | {{ severity_labels[e.severity] }} | {{ e.fired }} | {{ e.valid }} | {{ status_labels[e.status] }} |
 {% endfor %}
 
 ## {{ t.scenarios }}
 
 {% for s in r.scenarios %}
-<details{% if s.outcome != "passed" %} open{% endif %}>
-<summary>{{ "✅" if s.outcome == "passed" else "❌" }} {{ outcome_labels[s.outcome] }} · {{ s.title }} · {{ s.pushes | length }} {{ t.pushes }} · {{ "%.1f" | format(s.duration_s) }} s</summary>
+<details{% if s.has_problem %} open{% endif %}>
+<summary>{{ "❌" if s.has_problem else "✅" }} {{ outcome_labels[s.outcome] }} · {{ s.title }} · {{ s.pushes | length }} {{ t.pushes }} · {{ "%.1f" | format(s.duration_s) }} s</summary>
 
 {% if s.failure %}
 ```text
@@ -33,7 +45,7 @@
 ```
 
 {% endif %}
-{% for p in s.pushes %}
+{% for p in s.pushes if s.has_problem %}
 - #{{ p.index }} · {{ "%.0f" | format(p.t_ms) }} ms · `{{ p.payload | tojson }}`{% if p.contract_error %}<br>❌ {{ p.contract_error }}{% endif %}
 
 {% endfor %}

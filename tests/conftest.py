@@ -23,7 +23,14 @@ from playwright.sync_api import BrowserContext, Page
 from datalayer_audit.capture import CapturedPush, DataLayerSpy
 from datalayer_audit.drift import plan_in_sync, tracking_plan_path
 from datalayer_audit.guard import NetworkGuard
-from datalayer_audit.report import AuditReport, ScenarioResult, push_records, write_report
+from datalayer_audit.report import (
+    AuditReport,
+    Outcome,
+    ScenarioResult,
+    classify_failure,
+    push_records,
+    write_report,
+)
 
 # StashKey: typowany schowek pytest na dane przypięte do konkretnego testu (item).
 # Fixture'y wkładają tu pushe i zablokowane żądania, hook - wynik testu.
@@ -31,6 +38,7 @@ PUSHES = pytest.StashKey[list[CapturedPush]]()
 BLOCKED = pytest.StashKey[list[str]]()
 REPORT = pytest.StashKey[pytest.TestReport]()
 GUARD = pytest.StashKey[NetworkGuard]()
+OUTCOME = pytest.StashKey[Outcome]()
 
 
 # Ścieżka loadera w testach offline (strona-atrapa). Scenariusze E2E nadpisują ten
@@ -94,6 +102,10 @@ def pytest_runtest_makereport(
     report = yield
     if report.when == "call" or (report.when == "setup" and not report.passed):
         item.stash[REPORT] = report
+        if report.failed and call.excinfo is not None:
+            item.stash[OUTCOME] = (
+                classify_failure(call.excinfo.value) if report.when == "call" else "not_run"
+            )
     return report
 
 
@@ -124,7 +136,7 @@ def _scenario(item: pytest.Item) -> ScenarioResult | None:
     return ScenarioResult(
         node_id=item.nodeid,
         title=_title(item),
-        outcome=report.outcome,
+        outcome=item.stash.get(OUTCOME, report.outcome),
         failure=failure,
         duration_s=report.duration,
         pushes=push_records(pushes),

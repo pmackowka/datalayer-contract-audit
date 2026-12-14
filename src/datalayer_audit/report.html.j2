@@ -29,6 +29,7 @@
   .verdict { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 600; }
   .verdict.ok { background: var(--ok-bg); color: var(--ok); }
   .verdict.bad { background: var(--bad-bg); color: var(--bad); }
+  .verdict.incomplete { background: var(--warn-bg); color: var(--warn); }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
   .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
   .tile .label { color: var(--muted); font-size: 13px; }
@@ -47,8 +48,8 @@
   code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; }
   .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
   .pill.ok, .pill.passed { background: var(--ok-bg); color: var(--ok); }
-  .pill.invalid, .pill.failed, .pill.missing { background: var(--bad-bg); color: var(--bad); }
-  .pill.unexpected, .pill.skipped { background: var(--warn-bg); color: var(--warn); }
+  .pill.invalid, .pill.failed, .pill.missing, .pill.critical { background: var(--bad-bg); color: var(--bad); }
+  .pill.unexpected, .pill.skipped, .pill.not_run, .pill.unchecked, .pill.warning { background: var(--warn-bg); color: var(--warn); }
   details { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; }
   summary { cursor: pointer; padding: 12px 16px; display: flex; gap: 12px; align-items: center; }
   summary .t { flex: 1; }
@@ -68,9 +69,31 @@
   <h1>{{ t.title }}</h1>
   <p class="meta">
     {{ r.base_url }} · {{ r.generated_at_label }} ·
-    <span class="verdict {{ 'ok' if r.passed else 'bad' }}">{{ t.verdict_ok if r.passed else t.verdict_bad }}</span> ·
+    <span class="verdict {{ r.verdict }}">{{ t["verdict_" ~ r.verdict] }}</span> ·
     {{ t.plan_sync }}: {{ r.plan_sync_label }}
   </p>
+
+  {% if r.problems %}
+  <h2>{{ t.problems }}</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>{{ t.col_severity }}</th><th>{{ t.col_owner }}</th><th>{{ t.col_subject }}</th><th>{{ t.col_what }}</th><th>{{ t.col_detail }}</th></tr></thead>
+    <tbody>
+    {% for p in r.problems %}
+      <tr>
+        <td><span class="pill {{ p.severity }}">{{ severity_labels[p.severity] }}</span></td>
+        <td>{{ p.owner }}</td>
+        <td>{{ p.subject }}</td>
+        <td>{{ p.what }}</td>
+        <td class="small">{{ p.detail or "—" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <h2>{{ t.no_problems }}</h2>
+  {% endif %}
 
   <h2>{{ t.metrics }}</h2>
   <div class="tiles">
@@ -87,16 +110,17 @@
   <h2>{{ t.events }}</h2>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>{{ t.col_event }}</th><th>{{ t.col_label }}</th><th class="num">{{ t.col_fired }}</th><th class="num">{{ t.col_valid }}</th><th>{{ t.col_status }}</th><th>{{ t.col_seen_in }}</th></tr></thead>
+    <thead><tr><th>{{ t.col_event }}</th><th>{{ t.col_label }}</th><th>{{ t.col_owner }}</th><th>{{ t.col_severity }}</th><th class="num">{{ t.col_fired }}</th><th class="num">{{ t.col_valid }}</th><th>{{ t.col_status }}</th></tr></thead>
     <tbody>
     {% for e in r.events %}
       <tr>
         <td><code>{{ e.event }}</code></td>
         <td>{{ e.label }}</td>
+        <td>{{ e.owner }}</td>
+        <td>{{ severity_labels[e.severity] }}</td>
         <td class="num">{{ e.fired }}</td>
         <td class="num">{{ e.valid }}</td>
         <td><span class="pill {{ e.status }}">{{ status_labels[e.status] }}</span></td>
-        <td class="small">{{ e.scenarios | join(", ") or "—" }}</td>
       </tr>
     {% endfor %}
     </tbody>
@@ -105,7 +129,7 @@
 
   <h2>{{ t.scenarios }}</h2>
   {% for s in r.scenarios %}
-  <details{% if s.outcome != "passed" %} open{% endif %}>
+  <details{% if s.has_problem %} open{% endif %}>
     <summary>
       <span class="pill {{ s.outcome }}">{{ outcome_labels[s.outcome] }}</span>
       <span class="t">{{ s.title }}</span>
@@ -113,6 +137,7 @@
     </summary>
     <div class="body">
       {% if s.failure %}<pre>{{ s.failure }}</pre>{% endif %}
+      {% if s.has_problem %}
       <ol class="pushes">
       {% for p in s.pushes %}
         <li>
@@ -122,6 +147,7 @@
         </li>
       {% endfor %}
       </ol>
+      {% endif %}
       {% if s.blocked_requests %}
       <p class="small">{{ t.blocked }}: {{ s.blocked_requests | length }} ({{ s.blocked_requests | join(", ") }})</p>
       {% endif %}

@@ -5,12 +5,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from datalayer_audit.capture import CapturedPush
 from datalayer_audit.report import (
     TEXT,
     AuditReport,
     Metric,
     ScenarioResult,
+    classify_failure,
     push_records,
     render_html,
     render_markdown,
@@ -32,7 +35,7 @@ def scenario(title: str, payloads: list[Any], outcome: str = "passed") -> Scenar
         node_id=f"tests/e2e/test_x.py::{title}",
         title=title,
         outcome=outcome,  # type: ignore[arg-type]
-        failure="AssertionError: boom" if outcome == "failed" else None,
+        failure=None if outcome == "passed" else "AssertionError: boom",
         duration_s=1.0,
         pushes=push_records(pushes),
         blocked_requests=["loader GTM (pmdata.pl)"],
@@ -41,6 +44,18 @@ def scenario(title: str, payloads: list[Any], outcome: str = "passed") -> Scenar
 
 def report(*scenarios: ScenarioResult) -> AuditReport:
     return AuditReport(generated_at=WHEN, base_url="https://pmdata.pl", scenarios=list(scenarios))
+
+
+FULL_PLAN = [
+    {"event": "cookie_consent_update"},
+    {"event": "cookie_consent_analytics"},
+    click("email_reveal"),
+    click("email_click"),
+    click("chat_open"),
+    click("mobile_menu_open"),
+    click("linkedin_click", outbound_url="https://www.linkedin.com/in/x/"),
+    click("github_click", outbound_url="https://github.com/x"),
+]
 
 
 def metric(r: AuditReport, key: str) -> Metric:
@@ -61,7 +76,7 @@ def test_partial_run_reports_each_dimension_separately() -> None:
     # Komenda gtag liczy się do zgodności, choć nie ma jej w tabeli zdarzeń.
     assert (metric(r, "contract").numerator, metric(r, "contract").denominator) == (3, 4)
     assert (metric(r, "scenarios").numerator, metric(r, "scenarios").denominator) == (2, 3)
-    assert r.passed is False
+    assert r.verdict == "bad"
 
     status = {e.event: e.status for e in r.events}
     assert status["email_reveal"] == "ok"
@@ -86,22 +101,13 @@ def test_time_label_shows_polish_time_and_utc() -> None:
 def test_empty_run_is_not_a_success() -> None:
     r = report()
     assert metric(r, "scenarios").percent == 0.0
-    assert r.passed is False
+    assert r.verdict == "incomplete"
 
 
 def test_full_run_passes() -> None:
-    plan = [
-        {"event": "cookie_consent_update"},
-        {"event": "cookie_consent_analytics"},
-        click("email_reveal"),
-        click("email_click"),
-        click("chat_open"),
-        click("mobile_menu_open"),
-        click("linkedin_click", outbound_url="https://www.linkedin.com/in/x/"),
-        click("github_click", outbound_url="https://github.com/x"),
-    ]
-    r = report(scenario("wszystko", plan))
-    assert r.passed is True
+    r = report(scenario("wszystko", FULL_PLAN))
+    assert r.verdict == "ok"
+    assert r.problems == []
     assert "✅ Zgodny z planem" in render_markdown(r)
 
 
@@ -124,13 +130,63 @@ def test_failed_scenario_is_expanded_in_both_views() -> None:
 def test_views_share_every_label() -> None:
     # Symetria widoków: każdy tekst ze słownika TEXT występuje i w HTML, i w MD.
     # Gdyby ktoś dopisał sekcję tylko do jednego szablonu, ten test to wyłapie.
-    r = report(scenario("e-mail", [click("email_reveal")]))
-    html, md = render_html(r), render_markdown(r)
-    for key, text in TEXT.items():
-        if key == "verdict_ok":  # przebieg niepełny - widać werdykt negatywny
-            continue
-        assert text in html, f"HTML bez tekstu {key!r}"
-        assert text in md, f"Markdown bez tekstu {key!r}"
+    runs = [
+        report(scenario("e-mail", [click("email_reveal")])),
+        report(scenario("czat", [], "not_run")),
+        report(scenario("wszystko", FULL_PLAN)),
+    ]
+    for render in (render_html, render_markdown):
+        views = "".join(render(r) for r in runs)
+        for key, text in TEXT.items():
+            assert text in views, f"{render.__name__} bez tekstu {key!r}"
+
+
+def test_stuck_scenario_makes_audit_incomplete_not_noncompliant() -> None:
+    r = report(
+        scenario("zgody", [{"event": "cookie_consent_update"}]),
+        scenario("LinkedIn", [], "not_run"),
+    )
+    assert r.verdict == "incomplete"
+    status = {e.event: e.status for e in r.events}
+    assert status["linkedin_click"] == "unchecked"
+    assert [(p.subject, p.what, p.severity) for p in r.problems] == [
+        ("LinkedIn", "scenariusz się nie wykonał", "warning")
+    ]
+
+
+def test_problems_start_with_critical_and_name_the_owner() -> None:
+    r = report(
+        scenario(
+            "miks",
+            [{**click("chat_open"), "x": 1}, ["consent", "update", {}]],
+            outcome="failed",
+        )
+    )
+    critical = [(p.subject, p.owner) for p in r.problems if p.severity == "critical"]
+    assert ("gtag:consent:update", "zgody") in critical
+    assert ("email_click", "kontakt") in critical
+    assert [p.severity for p in r.problems] == sorted(p.severity for p in r.problems)
+    assert r.verdict == "bad"
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (AssertionError("assert ['a'] == ['b']"), "failed"),
+        (AssertionError("Locator expected to be visible"), "not_run"),
+        (TimeoutError("Page.click: Timeout 30000ms exceeded."), "not_run"),
+    ],
+    ids=["asercja na danych", "expect na stronie", "timeout"],
+)
+def test_classify_failure(error: BaseException, expected: str) -> None:
+    assert classify_failure(error) == expected
+
+
+def test_passed_scenario_hides_pushes_in_both_views() -> None:
+    r = report(scenario("czat", [click("chat_open")]))
+    for view in (render_markdown(r), render_html(r)):
+        assert "&#34;chat_open&#34;" not in view and '"chat_open"' not in view
+        assert "<details open>" not in view
 
 
 def test_write_report_creates_json_source_and_two_views(tmp_path: Path) -> None:
@@ -153,4 +209,5 @@ def test_green_scenario_with_invalid_push_is_still_a_problem() -> None:
     row = next(e for e in r.events if e.event == "chat_open")
     assert (row.fired, row.valid, row.scenarios) == (2, 1, ["czat"])
     md = render_markdown(r)
-    assert md.count("Extra inputs are not permitted") == 1
+    assert md.count("Extra inputs are not permitted") == 2
+    assert "<details open>" in md

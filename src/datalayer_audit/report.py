@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from importlib.resources import files
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 from zoneinfo import ZoneInfo
 
 from jinja2 import Environment, select_autoescape
@@ -18,22 +18,57 @@ from pydantic import BaseModel, ValidationError, computed_field
 from datalayer_audit.capture import CapturedPush
 from datalayer_audit.contract import TRACKING_PLAN_EVENTS, push_kind, validate_push
 
-# Etykiety dla czytelnika bez znajomości kodu. Kolejność = kolejność wierszy w raporcie.
-EVENT_LABELS: dict[str, str] = {
-    "cookie_consent_update": "Decyzja o zgodach (każda)",
+Outcome = Literal["passed", "failed", "not_run", "skipped"]
+Severity = Literal["critical", "warning"]
+Status = Literal["ok", "invalid", "missing", "unexpected", "unchecked"]
+
+
+class EventSpec(NamedTuple):
+    label: str
+    owner: str
+    severity: Severity
+
+
+# Kolejność = kolejność wierszy w raporcie. critical: zgody (prawo) i główne konwersje.
+EVENT_SPECS: dict[str, EventSpec] = {
+    "cookie_consent_update": EventSpec("Decyzja o zgodach (każda)", "zgody", "critical"),
     # „udzielona”, a nie „tylko”: zdarzenie leci przy każdej decyzji zawierającej tę zgodę.
-    "cookie_consent_analytics": "Zgoda analityczna udzielona (w dowolnej decyzji)",
-    "email_reveal": "Odkrycie adresu e-mail",
-    "email_click": "Kliknięcie w adres e-mail",
-    "linkedin_click": "Przejście na LinkedIn",
-    "chat_open": "Otwarcie czatu z bliźniakiem AI",
-    "mobile_menu_open": "Otwarcie menu mobilnego",
-    "github_click": "Przejście na GitHub",
+    "cookie_consent_analytics": EventSpec(
+        "Zgoda analityczna udzielona (w dowolnej decyzji)", "zgody", "critical"
+    ),
+    "email_reveal": EventSpec("Odkrycie adresu e-mail", "kontakt", "warning"),
+    "email_click": EventSpec("Kliknięcie w adres e-mail", "kontakt", "critical"),
+    "linkedin_click": EventSpec("Przejście na LinkedIn", "kontakt", "critical"),
+    "chat_open": EventSpec("Otwarcie czatu z bliźniakiem AI", "kontakt", "warning"),
+    "mobile_menu_open": EventSpec("Otwarcie menu mobilnego", "nawigacja", "warning"),
+    "github_click": EventSpec("Przejście na GitHub", "nawigacja", "warning"),
 }
-assert set(EVENT_LABELS) == TRACKING_PLAN_EVENTS, "etykiety rozjechały się z planem"
+assert set(EVENT_SPECS) == TRACKING_PLAN_EVENTS, "rejestr zdarzeń rozjechał się z planem"
+_UNPLANNED = EventSpec("Spoza planu", "analityka", "warning")
 
-
+STATUS_LABELS: dict[Status, str] = {
+    "ok": "zgodne",
+    "invalid": "błąd kontraktu",
+    "missing": "nie odpalone",
+    "unexpected": "spoza planu",
+    "unchecked": "nie sprawdzone",
+}
+OUTCOME_LABELS = {
+    "passed": "zielony",
+    "failed": "dataLayer niezgodny",
+    "not_run": "scenariusz się nie wykonał",
+    "skipped": "pominięty",
+}
+SEVERITY_LABELS: dict[Severity, str] = {"critical": "krytyczne", "warning": "ostrzeżenie"}
 SYNC_LABELS = {True: "tak", False: "nie", None: "nie sprawdzono"}
+
+
+def classify_failure(error: BaseException) -> Literal["failed", "not_run"]:
+    """`failed` = dane w dataLayer inne niż w planie. `not_run` = scenariusz utknął wcześniej
+    (lokator, timeout, konfiguracja) i o dataLayer nic nie wiadomo."""
+    if isinstance(error, AssertionError) and not str(error).startswith(("Locator ", "Page ")):
+        return "failed"
+    return "not_run"
 
 
 class PushRecord(BaseModel):
@@ -63,30 +98,46 @@ class PushRecord(BaseModel):
 class ScenarioResult(BaseModel):
     node_id: str
     title: str
-    outcome: Literal["passed", "failed", "skipped"]
+    outcome: Outcome
     failure: str | None = None
     duration_s: float
     pushes: list[PushRecord]
     # Kategorie z domeną (np. "loader GTM (pmdata.pl)"), nigdy pełne URL-e - raport jest publiczny.
     blocked_requests: list[str]
 
+    @property
+    def has_problem(self) -> bool:
+        return self.outcome != "passed" or any(p.contract_error for p in self.pushes)
+
 
 class EventSummary(BaseModel):
     event: str
     label: str
+    owner: str
+    severity: Severity
     in_plan: bool
-    fired: int
-    valid: int
-    scenarios: list[str]
+    fired: int = 0
+    valid: int = 0
+    scenarios: list[str] = []
+    errors: list[str] = []
+    checked: bool = True
 
     @computed_field  # type: ignore[prop-decorator]
     @property
-    def status(self) -> Literal["ok", "invalid", "missing", "unexpected"]:
+    def status(self) -> Status:
         if not self.in_plan:
             return "unexpected"
         if self.fired == 0:
-            return "missing"
+            return "missing" if self.checked else "unchecked"
         return "ok" if self.valid == self.fired else "invalid"
+
+
+class Problem(BaseModel):
+    severity: Severity
+    owner: str
+    subject: str
+    what: str
+    detail: str
 
 
 class Metric(BaseModel):
@@ -137,32 +188,81 @@ class AuditReport(BaseModel):
     def _all_pushes(self) -> list[tuple[ScenarioResult, PushRecord]]:
         return [(s, p) for s in self.scenarios for p in s.pushes]
 
+    def _incomplete(self) -> bool:
+        return not self.scenarios or any(
+            s.outcome in ("not_run", "skipped") for s in self.scenarios
+        )
+
     @computed_field  # type: ignore[prop-decorator]
     @property
     def events(self) -> list[EventSummary]:
         rows: dict[str, EventSummary] = {
-            name: EventSummary(
-                event=name, label=label, in_plan=True, fired=0, valid=0, scenarios=[]
-            )
-            for name, label in EVENT_LABELS.items()
+            name: EventSummary(event=name, in_plan=True, **spec._asdict())
+            for name, spec in EVENT_SPECS.items()
         }
         for scenario, push in self._all_pushes():
             name = push.kind or "(nierozpoznany kształt)"
             # Komendy gtag i gtm.js są infrastrukturą, nie zdarzeniami planu - liczymy
             # je w zgodności z kontraktem, ale nie w tabeli zdarzeń.
-            if name.startswith("gtag:") or name == "gtm.js":
+            if _is_technical(name):
                 continue
             row = rows.setdefault(
-                name,
-                EventSummary(
-                    event=name, label="Spoza planu", in_plan=False, fired=0, valid=0, scenarios=[]
-                ),
+                name, EventSummary(event=name, in_plan=False, **_UNPLANNED._asdict())
             )
             row.fired += 1
             row.valid += push.contract_error is None
             if scenario.title not in row.scenarios:
                 row.scenarios.append(scenario.title)
+            if push.contract_error and push.contract_error not in row.errors:
+                row.errors.append(push.contract_error)
+        if self._incomplete():
+            for row in rows.values():
+                row.checked = row.fired > 0
         return list(rows.values())
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def problems(self) -> list[Problem]:
+        """Wszystko, co wymaga reakcji, krytyczne na górze."""
+        found = [
+            Problem(
+                severity=e.severity,
+                owner=e.owner,
+                subject=e.event,
+                what=STATUS_LABELS[e.status],
+                detail="; ".join(e.errors),
+            )
+            for e in self.events
+            if e.status not in ("ok", "unchecked")
+        ]
+        technical: dict[str, dict[str, None]] = {}
+        for _, push in self._all_pushes():
+            if push.contract_error and push.kind and _is_technical(push.kind):
+                technical.setdefault(push.kind, {})[push.contract_error] = None
+        found += [
+            Problem(
+                severity="critical",
+                owner="zgody",
+                subject=kind,
+                what=STATUS_LABELS["invalid"],
+                detail="; ".join(errors),
+            )
+            for kind, errors in technical.items()
+        ]
+        found += [
+            Problem(
+                severity="critical" if s.outcome == "failed" else "warning",
+                owner="analityka",
+                subject=s.title,
+                what=OUTCOME_LABELS[s.outcome],
+                detail=(s.failure or "")
+                .partition("\n")[0]
+                .removeprefix("playwright._impl._errors.")[:200],
+            )
+            for s in self.scenarios
+            if s.outcome != "passed"
+        ]
+        return sorted(found, key=lambda p: p.severity != "critical")
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -195,8 +295,21 @@ class AuditReport(BaseModel):
 
     @computed_field  # type: ignore[prop-decorator]
     @property
-    def passed(self) -> bool:
-        return all(m.denominator > 0 and m.numerator == m.denominator for m in self.metrics)
+    def verdict(self) -> Literal["ok", "bad", "incomplete"]:
+        """„Niezgodny” tylko, gdy dowodzą tego dane; scenariusz, który utknął, to „niepełny”."""
+        bad_data = (
+            any(p.contract_error for _, p in self._all_pushes())
+            or any(s.outcome == "failed" for s in self.scenarios)
+            or any(e.status in ("missing", "unexpected") for e in self.events)
+        )
+        if bad_data:
+            return "bad"
+        return "incomplete" if self._incomplete() else "ok"
+
+
+def _is_technical(kind: str) -> bool:
+    """Komendy gtag i gtm.js: infrastruktura, nie zdarzenia planu."""
+    return kind.startswith("gtag:") or kind == "gtm.js"
 
 
 def push_records(pushes: Sequence[CapturedPush]) -> list[PushRecord]:
@@ -209,7 +322,15 @@ TEXT: dict[str, str] = {
     "title": "Audyt dataLayer",
     "verdict_ok": "Zgodny z planem",
     "verdict_bad": "Niezgodny z planem",
+    "verdict_incomplete": "Audyt niepełny",
     "plan_sync": "Kontrakt zgodny z events.ts",
+    "problems": "Problemy",
+    "no_problems": "Brak problemów",
+    "col_severity": "Waga",
+    "col_owner": "Właściciel",
+    "col_subject": "Czego dotyczy",
+    "col_what": "Problem",
+    "col_detail": "Szczegóły",
     "metrics": "Wskaźniki",
     "events": "Zdarzenia z planu",
     "scenarios": "Scenariusze",
@@ -218,7 +339,6 @@ TEXT: dict[str, str] = {
     "col_fired": "Odpalone",
     "col_valid": "Zgodne",
     "col_status": "Status",
-    "col_seen_in": "Wystąpiło w scenariuszach",
     "pushes": "pushy",
     "blocked": "Zablokowane żądania (GTM nie załadowany, więc nic nie trafia do GA4)",
 }
@@ -231,17 +351,11 @@ _HTML = _ENV.from_string(
 )
 # Markdown bez autoescape: encje HTML (&lt;) w blokach kodu wyświetliłyby się dosłownie.
 # Bezpieczeństwo zapewnia renderer - GitHub sanityzuje HTML w Markdownie.
-_MD = Environment(autoescape=False, trim_blocks=True, lstrip_blocks=True).from_string(
+_MD_ENV = Environment(autoescape=False, trim_blocks=True, lstrip_blocks=True)
+_MD_ENV.filters["cell"] = lambda text: " ".join(str(text).split()).replace("|", "\\|")
+_MD = _MD_ENV.from_string(
     files("datalayer_audit").joinpath("report.md.j2").read_text(encoding="utf-8")
 )
-
-STATUS_LABELS = {
-    "ok": "zgodne",
-    "invalid": "błąd kontraktu",
-    "missing": "nie odpalone",
-    "unexpected": "spoza planu",
-}
-OUTCOME_LABELS = {"passed": "zielony", "failed": "czerwony", "skipped": "pominięty"}
 
 
 def _context(report: AuditReport) -> dict[str, Any]:
@@ -250,6 +364,7 @@ def _context(report: AuditReport) -> dict[str, Any]:
         "t": TEXT,
         "status_labels": STATUS_LABELS,
         "outcome_labels": OUTCOME_LABELS,
+        "severity_labels": SEVERITY_LABELS,
     }
 
 
