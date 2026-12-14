@@ -38,7 +38,9 @@
 
 {% for s in r.scenarios %}
 <details{% if s.has_problem %} open{% endif %}>
-<summary>{{ "❌" if s.has_problem else "✅" }} {{ outcome_labels[s.outcome] }} · {{ s.title }} · {{ s.pushes | length }} {{ t.pushes }} · {{ "%.1f" | format(s.duration_s) }} s</summary>
+{% set invalid = s.outcome == "passed" and s.has_problem %}
+{% set icon = "⚠️" if s.outcome in ["not_run", "skipped"] else "❌" %}
+<summary>{{ icon if s.has_problem else "✅" }} {{ status_labels.invalid if invalid else outcome_labels[s.outcome] }} · {{ s.title }} · {{ t.pushes }}: {{ s.pushes | length }} · {{ "%.1f" | format(s.duration_s) }} s</summary>
 
 {% if s.failure %}
 ~~~~~~text
