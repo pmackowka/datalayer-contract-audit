@@ -1,9 +1,9 @@
 """Drift: porównanie kontraktu z tracking planem strony (`src/data/events.ts`).
 
 events.ts to TypeScript, a nie JSON, więc czytamy go regexami. To kruche z założenia -
-dlatego parser sprawdza sam siebie: nazwy z EVENTS muszą się zgadzać z kluczami
-EVENT_CATALOG. Gdy ktoś zmieni układ pliku, parser rzuci TrackingPlanParseError zamiast
-po cichu zwrócić pusty plan, który dałby fałszywie zielony test.
+dlatego parser sprawdza sam siebie: każda linia EVENTS i params musi być znanym wpisem,
+a nazwy z EVENTS muszą się zgadzać z kluczami EVENT_CATALOG. Czego nie umie przeczytać,
+to TrackingPlanParseError, a nie cichy brak, który dałby fałszywie zielony test.
 
 Alternatywa - uruchomienie Node i import modułu - dałaby pewny wynik, ale dokłada
 drugi runtime do CI tylko po to, żeby przeczytać osiem stringów.
@@ -16,13 +16,19 @@ from pathlib import Path
 from datalayer_audit.contract import TRACKING_PLAN_EVENTS, event_params
 
 _EVENTS_BLOCK = re.compile(r"export const EVENTS = \{(?P<body>.*?)\} as const;", re.DOTALL)
-# camelCaseKey: 'snake_case_name' - komentarze `// ---` w bloku nie pasują do wzorca.
-_EVENT_ENTRY = re.compile(r"^\s*\w+:\s*'(?P<name>[a-z0-9_]+)',?\s*$", re.MULTILINE)
+# Wartość w dowolnym cudzysłowie; `.*` połknęłoby drugi wpis z tej samej linii.
+_STRING = r"""(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`)"""
+_TAIL = r",?(?:\s*//.*)?"
+# camelCaseKey: 'nazwa_zdarzenia' - nazwę bierzemy w całości, ocenia ją drift_problems().
+_EVENT_ENTRY = re.compile(rf"\w+:\s*'(?P<name>[^']+)'{_TAIL}")
 _CATALOG_BLOCK = re.compile(r"export const EVENT_CATALOG[^=]*=\s*\{(?P<body>.*?)\n\};", re.DOTALL)
 # Wpis katalogu zaczyna się od nazwy zdarzenia na wcięciu 2 spacji: `  email_reveal: {`.
-_CATALOG_ENTRY = re.compile(r"^  (?P<name>[a-z0-9_]+): \{$", re.MULTILINE)
+_CATALOG_ENTRY = re.compile(r"^  '?(?P<name>[^\s':/]+)'?: \{$", re.MULTILINE)
 _PARAMS_BLOCK = re.compile(r"^\s*params: \{(?P<body>.*?)^\s*\},?$", re.DOTALL | re.MULTILINE)
-_PARAM_KEY = re.compile(r"^\s*(?P<key>[a-z0-9_]+):", re.MULTILINE)
+_PARAM_ENTRY = re.compile(rf"'?(?P<name>[\w-]+)'?:\s*{_STRING}{_TAIL}")
+# `params` albo spread w treści wpisu katalogu - coś, co może nieść parametry.
+_PARAMS_HINT = re.compile(r"^\s*(?:params\b|\.\.\.)", re.MULTILINE)
+_SPREAD = re.compile(r"^\s*\.\.\.", re.MULTILINE)
 
 
 class TrackingPlanParseError(ValueError):
@@ -35,13 +41,26 @@ class TrackingPlan:
     params: dict[str, frozenset[str]]
 
 
+def _names(body: str, entry: re.Pattern[str], block: str) -> list[str]:
+    """Nazwy z bloku. Linia inna niż wpis albo komentarz to błąd, a nie pominięcie."""
+    names = []
+    for line in map(str.strip, body.splitlines()):
+        if not line or line.startswith("//"):
+            continue
+        match = entry.fullmatch(line)
+        if not match:
+            raise TrackingPlanParseError(f"nieznana linia w {block}: {line!r}")
+        names.append(match["name"])
+    return names
+
+
 def parse_tracking_plan(source: str) -> TrackingPlan:
     events_match = _EVENTS_BLOCK.search(source)
     catalog_match = _CATALOG_BLOCK.search(source)
     if not events_match or not catalog_match:
         raise TrackingPlanParseError("nie znaleziono bloku EVENTS albo EVENT_CATALOG")
 
-    events = [m["name"] for m in _EVENT_ENTRY.finditer(events_match["body"])]
+    events = _names(events_match["body"], _EVENT_ENTRY, "EVENTS")
     if not events or len(events) != len(set(events)):
         raise TrackingPlanParseError(f"EVENTS puste albo z duplikatami: {events}")
 
@@ -52,12 +71,12 @@ def parse_tracking_plan(source: str) -> TrackingPlan:
         # Wpis kończy się tam, gdzie zaczyna się następny - prościej niż liczyć klamry.
         end = starts[i + 1].start() if i + 1 < len(starts) else len(body)
         params_match = _PARAMS_BLOCK.search(body, entry.end(), end)
-        keys = (
-            frozenset(m["key"] for m in _PARAM_KEY.finditer(params_match["body"]))
-            if params_match
-            else frozenset()
-        )
-        params[entry["name"]] = keys
+        segment = body[entry.end() : end]
+        unread = _SPREAD if params_match else _PARAMS_HINT
+        if unread.search(segment):
+            raise TrackingPlanParseError(f"nie umiem przeczytać params zdarzenia {entry['name']}")
+        keys = _names(params_match["body"], _PARAM_ENTRY, "params") if params_match else []
+        params[entry["name"]] = frozenset(keys)
 
     if set(params) != set(events):
         raise TrackingPlanParseError(
