@@ -26,9 +26,10 @@ porażek ze wszystkich 12 wariantów unii.
 """
 
 import os
+import re
 from collections.abc import Callable
-from typing import Annotated, Any, Literal
-from urllib.parse import urlsplit
+from typing import Annotated, Any, Literal, Self
+from urllib.parse import unquote, urlsplit
 
 from pydantic import (
     AfterValidator,
@@ -39,6 +40,7 @@ from pydantic import (
     StrictBool,
     Tag,
     TypeAdapter,
+    model_validator,
 )
 
 # Stan zgody w Consent Mode v2 - Google akceptuje dokładnie te dwie wartości.
@@ -294,3 +296,79 @@ def event_params(name: str) -> frozenset[str]:
 def validate_push(raw: object) -> DataLayerPush:
     """Waliduje jeden push. Rzuca pydantic.ValidationError z powodem odrzucenia."""
     return PUSH_ADAPTER.validate_python(raw)
+
+
+# ============================================================================
+# E-commerce GA4 (poza tracking planem pmdata.pl, więc poza unią DataLayerPush)
+# ============================================================================
+
+_EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
+
+
+def _no_email(value: str) -> str:
+    """Szuka tylko adresu e-mail (także zakodowanego %40), telefonu nie sprawdza."""
+    if _EMAIL.search(unquote(value)):
+        raise ValueError("pole tekstowe zawiera adres e-mail, a GA4 zabrania danych osobowych")
+    return value
+
+
+ShopText = Annotated[
+    str, Field(min_length=1), AfterValidator(_not_capture_marker), AfterValidator(_no_email)
+]
+Money = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+
+
+class Item(_Strict):
+    """Plan sklepu, węższy niż GA4: oba identyfikatory, price i quantity są wymagane."""
+
+    item_id: ShopText
+    item_name: ShopText
+    price: Money
+    quantity: int = Field(gt=0)
+    item_brand: ShopText | None = None
+    item_category: ShopText | None = None
+    item_variant: ShopText | None = None
+    coupon: ShopText | None = None
+    discount: Money | None = None
+
+
+class Order(_Strict):
+    transaction_id: ShopText
+    value: Money
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+    tax: Money | None = None
+    shipping: Money | None = None
+    coupon: ShopText | None = None
+    items: list[Item] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _value_is_sum_of_items(self) -> Self:
+        """GA4: value to suma price * quantity, bez dostawy i podatku."""
+        total = sum(item.price * item.quantity for item in self.items)
+        if abs(self.value - total) >= 0.005:
+            raise ValueError(f"value={self.value}, a suma price * quantity={total:.2f}")
+        return self
+
+
+class Purchase(_Strict):
+    """Błąd nie wypisuje wejścia: odrzucony e-mail nie może trafić do logów CI."""
+
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+    event: Literal["purchase"]
+    ecommerce: Order
+
+
+class ClearEcommerce(_Strict):
+    """`{ecommerce: null}` przed zdarzeniem: bez tego GTM scala je z poprzednim koszykiem."""
+
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+    ecommerce: None
+
+
+def validate_ecommerce_push(raw: object) -> Purchase | ClearEcommerce:
+    """Waliduje push sklepowy. Obiekt bez `event` może być tylko czyszczeniem `ecommerce`."""
+    if isinstance(raw, dict) and "event" not in raw:
+        return ClearEcommerce.model_validate(raw)
+    return Purchase.model_validate(raw)
