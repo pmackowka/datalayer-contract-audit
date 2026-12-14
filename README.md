@@ -8,6 +8,8 @@ Automatyczny audyt zdarzeń dataLayer pod GA4 na https://pmdata.pl/. Playwright 
 
 **[Raport z ostatniego audytu](https://pmackowka.github.io/datalayer-contract-audit/)**
 
+[![Raport audytu: oba wyniki, lista problemów i trzy wskaźniki](docs/img/report.png)](https://pmackowka.github.io/datalayer-contract-audit/)
+
 ## Problem
 
 Tracking psuje się po cichu: ktoś zmienia komponent albo baner zgód, strona działa, a w GA4
@@ -95,10 +97,6 @@ Tak, z jednym wyjątkiem: samego zakupu nie testujemy na produkcji.
 
 Reguły zakupu: kwota zgadza się z produktami, w danych nie ma e-maili, koszyk w `dataLayer` jest
 czyszczony przed zakupem, a transakcja nie liczy się dwa razy.
-
-## Tak wygląda raport
-
-[![Raport audytu: oba wyniki, lista problemów i trzy wskaźniki](docs/img/report.png)](https://pmackowka.github.io/datalayer-contract-audit/)
 
 ## Licencja
 
