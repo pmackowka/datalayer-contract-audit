@@ -235,7 +235,8 @@ def test_linkedin_click_params(
     before = len(datalayer.pushes())
 
     # Jedyny link LinkedIn na stronie: #kontakt i stopka wpisu mają już tylko e-mail.
-    page.locator("#o-mnie").get_by_role("link", name="Zaproś na LinkedIn").click()
+    # Ten sam selektor co listener strony: zmiana napisu na przycisku nie psuje audytu.
+    page.click('#o-mnie a[href*="linkedin.com"]')
 
     pushes = datalayer.pushes()
     after = pushes[before:]
@@ -335,14 +336,14 @@ def test_mobile_menu_open(
     page: Page, datalayer: DataLayerSpy, returning_user: Callable[..., None]
 ) -> None:
     """Menu mobilne (390×844)."""
-    # Hamburger jest widoczny tylko poniżej 960 px (Header.astro).
+    # Hamburger jest widoczny tylko poniżej 68.75em, czyli 1100 px (Header.astro).
     page.set_viewport_size({"width": 390, "height": 844})
     returning_user(analytics=True)
     open_home(page)
     before = len(datalayer.pushes())
 
-    # Hamburger nie ma atrybutu data-*; rola + nazwa dostępna to najstabilniejszy lokator.
-    page.get_by_role("button", name="Otwórz menu").click()
+    # Klasa, po której listener szuka przycisku; aria-label to tekst, który może się zmienić.
+    page.click(".site-header .nav-toggle")
 
     pushes = datalayer.pushes()
     assert kinds(pushes[before:]) == ["mobile_menu_open"]
