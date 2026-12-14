@@ -6,7 +6,7 @@ Negatywne sprawdzają `type` błędu pydantic, a nie treść komunikatu - typ je
 tekst bywa zmieniany między wersjami biblioteki.
 """
 
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 from pydantic import BaseModel, ValidationError
@@ -16,6 +16,7 @@ from datalayer_audit.contract import (
     TRACKING_PLAN_EVENTS,
     ConsentDefaultParams,
     ConsentUpdateParams,
+    DataLayerPush,
     GithubClick,
     GtmJs,
     LinkedinClick,
@@ -90,6 +91,19 @@ def test_every_tracking_plan_event_has_a_variant(name: str) -> None:
     result = validate_push(plan_payload(name))
     assert isinstance(result, BaseModel)
     assert result.model_dump()["event"] == name
+
+
+def test_union_has_no_variant_outside_tracking_plan() -> None:
+    # Odwrotny kierunek: model dodany tylko do unii ominąłby raport i test driftu.
+    union, _discriminator = get_args(DataLayerPush)
+    tags = {get_args(variant)[1].tag for variant in get_args(union)}
+    technical = {
+        "gtm.js",
+        "gtag:consent:default",
+        "gtag:consent:update",
+        "gtag:set:ads_data_redaction",
+    }
+    assert tags == TRACKING_PLAN_EVENTS | technical
 
 
 # --- rozpoznanie kształtu (dyskryminator) -----------------------------------
@@ -283,10 +297,21 @@ def test_consent_update_from_apply_consent_is_valid(analytics: bool) -> None:
     assert isinstance(result[2], ConsentUpdateParams)
 
 
-@pytest.mark.parametrize("key", ["ad_storage", "ad_user_data", "ad_personalization"])
-def test_consent_update_rejects_granted_ad_signal(key: str) -> None:
-    # Strona nie ma kategorii marketingowej - zgoda reklamowa to regresja, nie wybór usera.
-    params = {**consent_update(analytics=True), key: "granted"}
+@pytest.mark.parametrize(
+    ("key", "wrong"),
+    [
+        # Strona nie ma kategorii marketingowej - zgoda reklamowa to regresja, nie wybór usera.
+        ("ad_storage", "granted"),
+        ("ad_user_data", "granted"),
+        ("ad_personalization", "granted"),
+        # Te applyConsent wysyła jako granted przy każdej decyzji.
+        ("functionality_storage", "denied"),
+        ("personalization_storage", "denied"),
+        ("security_storage", "denied"),
+    ],
+)
+def test_consent_update_rejects_value_site_never_sends(key: str, wrong: str) -> None:
+    params = {**consent_update(analytics=True), key: wrong}
     assert error_types(["consent", "update", params]) == ["literal_error"]
 
 
