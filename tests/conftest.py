@@ -21,6 +21,7 @@ from datalayer_audit.report import AuditReport, ScenarioResult, push_records, wr
 PUSHES = pytest.StashKey[list[CapturedPush]]()
 BLOCKED = pytest.StashKey[list[str]]()
 REPORT = pytest.StashKey[pytest.TestReport]()
+GUARD = pytest.StashKey[NetworkGuard]()
 
 
 # Ścieżka loadera w testach offline (strona-atrapa). Scenariusze E2E nadpisują ten
@@ -35,25 +36,27 @@ def gtm_glob() -> str:
 
 
 @pytest.fixture
-def network_guard(
+def context(
     request: pytest.FixtureRequest, context: BrowserContext, gtm_glob: str
-) -> Generator[NetworkGuard]:
+) -> Generator[BrowserContext]:
+    """Nadpisanie `context` z pytest-playwright: każdy kontekst startuje z osłoną sieci.
+
+    Fixture o tej samej nazwie, który prosi o samego siebie, dostaje wersję z poziomu
+    wyżej (pluginu). `page` powstaje z tego kontekstu, więc blokada GTM obejmuje każdą
+    stronę i kartę - twarda zasada 1 egzekwowana strukturą, nie dyscypliną.
+    """
     guard = NetworkGuard(gtm_glob=gtm_glob)
     guard.install(context)
-    yield guard
+    request.node.stash[GUARD] = guard
+    yield context
     # Do raportu (publiczny w CI) trafiają kategorie z domeną, nie pełne URL-e.
     request.node.stash[BLOCKED] = guard.labels
 
 
 @pytest.fixture
-def page(page: Page, network_guard: NetworkGuard) -> Page:
-    """Nadpisanie `page` z pytest-playwright: każda strona startuje z osłoną sieci.
-
-    Fixture o tej samej nazwie, który prosi o samego siebie, dostaje wersję z poziomu
-    wyżej (pluginu). Tak blokada GTM jest domyślna i nie da się o niej zapomnieć
-    w pojedynczym teście - twarda zasada 1 egzekwowana strukturą, nie dyscypliną.
-    """
-    return page
+def network_guard(request: pytest.FixtureRequest, context: BrowserContext) -> NetworkGuard:
+    guard: NetworkGuard = request.node.stash[GUARD]
+    return guard
 
 
 @pytest.fixture
