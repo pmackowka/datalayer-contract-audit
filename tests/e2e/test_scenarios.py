@@ -45,6 +45,12 @@ GITHUB_URL = "https://github.com/pmackowka"
 HOME_URL = f"{SITE_ORIGIN}/"
 
 
+def require(condition: bool, message: str) -> None:
+    """Warunek o robocie i osłonie, nie o dataLayer: porażka to „not_run”, nie „niezgodny”."""
+    if not condition:
+        pytest.fail(message)
+
+
 def open_home(page: Page) -> None:
     # "load" czeka też na skrypty modułowe Astro, które podpinają listenery kliknięć.
     page.goto("/", wait_until="load")
@@ -256,9 +262,9 @@ def test_email_reveal_then_click(
         {"event": "email_reveal", "click_page_url": HOME_URL},
         {"event": "email_click", "click_page_url": HOME_URL},
     ]
-    assert page.url.startswith(HOME_URL), "kliknięcie mailto: opuściło stronę"
+    require(page.url.startswith(HOME_URL), "kliknięcie mailto: opuściło stronę")
     # target=_blank anulowany przez osłonę - żadna nowa karta nie powstała.
-    assert len(page.context.pages) == 1
+    require(len(page.context.pages) == 1, "kliknięcie otworzyło nową kartę mimo osłony")
     assert_contract(pushes)
 
 
@@ -284,7 +290,7 @@ def test_linkedin_click_params(
         {"event": "linkedin_click", "outbound_url": LINKEDIN_URL, "click_page_url": HOME_URL}
     ]
     # target=_blank anulowany przez osłonę - żadna nowa karta nie powstała.
-    assert len(page.context.pages) == 1
+    require(len(page.context.pages) == 1, "kliknięcie otworzyło nową kartę mimo osłony")
     assert_contract(pushes)
 
 
@@ -307,7 +313,7 @@ def test_github_click_from_hero(
     assert [p.payload for p in pushes[before:]] == [
         {"event": "github_click", "outbound_url": GITHUB_URL, "click_page_url": HOME_URL}
     ]
-    assert len(page.context.pages) == 1
+    require(len(page.context.pages) == 1, "kliknięcie otworzyło nową kartę mimo osłony")
     assert_contract(pushes)
 
 
@@ -335,7 +341,8 @@ def test_chat_open_fires_on_every_open(
     # Zamknięcie nie wysyła nic; drugie otwarcie w tej samej wizycie - tak (EVENT_CATALOG).
     assert kinds(pushes[before:]) == ["chat_open", "chat_open"]
     # Twarda zasada 2: zero wiadomości do czatu.
-    assert not [url for url in network_guard.blocked if "/api/twin" in url]
+    sent = [url for url in network_guard.blocked if "/api/twin" in url]
+    require(not sent, "otwarcie czatu próbowało wysłać żądanie do /api/twin")
     assert_contract(pushes)
 
 
@@ -361,8 +368,7 @@ def test_article_footer_cta(
     # konkretnego artykułu nie wywróci scenariusza.
     page.goto("/artykuly/", wait_until="load")
     articles = page.evaluate(ARTICLE_LINKS)
-    if not articles:
-        pytest.fail("lista /artykuly/ nie zawiera żadnego wpisu")
+    require(bool(articles), "lista /artykuly/ nie zawiera żadnego wpisu")
     page.goto(articles[0], wait_until="load")
     # Adres wpisu bez query i fragmentu - tak samo jak clickPageUrl() na stronie.
     article_url = page.url
@@ -379,7 +385,7 @@ def test_article_footer_cta(
         {"event": "email_reveal", "click_page_url": article_url},
         {"event": "github_click", "outbound_url": GITHUB_URL, "click_page_url": article_url},
     ]
-    assert len(page.context.pages) == 1
+    require(len(page.context.pages) == 1, "kliknięcie otworzyło nową kartę mimo osłony")
     assert_contract(pushes)
 
 

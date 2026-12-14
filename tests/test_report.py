@@ -243,6 +243,20 @@ def test_empty_article_list_is_a_scenario_failure_not_bad_data() -> None:
     assert classify_failure(excinfo.value) == "not_run"
 
 
+def test_guard_breach_in_a_scenario_is_not_reported_as_bad_data() -> None:
+    payload = {
+        "event": "linkedin_click",
+        "outbound_url": scenarios.LINKEDIN_URL,
+        "click_page_url": scenarios.HOME_URL,
+    }
+    page, datalayer = MagicMock(), MagicMock()
+    page.context.pages = [page, MagicMock()]
+    datalayer.pushes.side_effect = [[], [CapturedPush(index=0, t_ms=0.0, payload=payload)]]
+    with pytest.raises(pytest.fail.Exception) as excinfo:
+        scenarios.test_linkedin_click_params(page, datalayer, MagicMock())
+    assert classify_failure(excinfo.value) == "not_run"
+
+
 def test_passed_scenario_is_collapsed_but_shows_what_happened() -> None:
     r = report(scenario("czat", [click("chat_open")]))
     for view in (render_markdown(r), render_html(r)):

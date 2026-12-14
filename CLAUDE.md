@@ -48,6 +48,7 @@ Pojedynczy test: `uv run pytest tests/test_smoke.py::test_package_is_importable 
 - Raport daje dwa wyniki: dokumentacja ↔ kontrakt i strona ↔ kontrakt. `classify_failure` rozdziela `failed` (złe dane) od `not_run` (scenariusz utknął, werdykt „Audyt niepełny”). Właściciel, waga i etykieta zdarzenia w `EVENT_SPECS`.
 - W `reports/` zostają trzy ostatnie przebiegi (`KEEP_REPORTS`).
 - Po zgodzie scenariusz sprawdza, że loader GTM został zablokowany; inaczej przerywa sesję.
+- W scenariuszach `assert` tylko dla dataLayer; warunki o robocie i osłonie przez `require` (`not_run`).
 - Warstwa sieciowa (hity GA4) świadomie poza zakresem: audyt dotyczy wyłącznie dataLayer, GTM zawsze zablokowany.
 - Drift: `drift.py` parsuje events.ts regexami i sprawdza sam siebie (EVENTS == klucze EVENT_CATALOG, nieczytelna linia = błąd parsera). Ścieżka z `TRACKING_PLAN_PATH`; w CI checkout personal-page fine-grained PAT (`PERSONAL_PAGE_TOKEN`), brak pliku przy `CI` = fail testu.
 - CI: `.github/workflows/ci.yml`: `quality` (push, PR, cron, ręcznie) → `audit` (cron 03:48 Europe/Warsaw i ręcznie, rusza także po czerwonym `quality`, concurrency bez równoległości) → `pages`.
