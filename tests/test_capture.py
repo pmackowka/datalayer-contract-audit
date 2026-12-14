@@ -14,7 +14,7 @@ więc nawet przy błędzie routingu nie trafimy w cudzy serwer.
 """
 
 import pytest
-from playwright.sync_api import Page, Route
+from playwright.sync_api import BrowserContext, Page, Route
 
 from datalayer_audit.capture import DataLayerSpy, HookLostError
 from datalayer_audit.checks import assert_contract, contract_errors, kinds
@@ -154,6 +154,16 @@ def test_twin_api_is_blocked(page: Page, network_guard: NetworkGuard) -> None:
     serve(page)
     page.evaluate("fetch('/api/twin', {method: 'POST'}).catch(() => null)")
     assert network_guard.blocked[-1] == "https://capture.test/api/twin"
+
+
+def test_second_page_gets_the_same_guard(
+    context: BrowserContext, network_guard: NetworkGuard
+) -> None:
+    second = context.new_page()
+    serve(second, LINKS)
+    second.click("#same-tab")
+    assert second.url == URL
+    assert network_guard.blocked == ["https://capture.test/gtm-loader/loader.js"]
 
 
 def test_contract_errors_are_collected_not_short_circuited(
