@@ -15,7 +15,8 @@ from datalayer_audit.drift import (
 
 # Domyślnie repo strony leży obok tego repo; CI podaje ścieżkę do własnego checkoutu.
 PLAN_PATH = Path(
-    os.environ.get("TRACKING_PLAN_PATH", "../personal-page/src/data/events.ts")
+    os.environ.get("TRACKING_PLAN_PATH")
+    or Path(__file__).parents[2] / "personal-page/src/data/events.ts"
 ).resolve()
 
 # Wycinek o układzie identycznym z events.ts: komentarze sekcji, opis z cudzysłowami
