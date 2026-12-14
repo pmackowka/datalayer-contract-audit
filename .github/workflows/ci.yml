@@ -1,4 +1,11 @@
-# Dwa joby o różnej naturze:
+# Przepływ:
+#
+#     push, PR, cron albo ręcznie
+#   ┌ → quality                  ◀ TU JESTEŚ: wejście do ci.yml
+#   │ → audit                    po quality, także czerwonym; cron i ręcznie
+#   └ → pages                    raport HTML na GitHub Pages
+# ============================================================================
+# Trzy joby o różnej naturze:
 #   quality - bramka jakości (make check) + drift kontraktu względem events.ts.
 #             Nie dotyka produkcji, więc leci przy każdym pushu i PR.
 #   audit   - scenariusze na produkcyjnym pmdata.pl + raport. Tylko z crona
