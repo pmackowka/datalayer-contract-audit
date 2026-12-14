@@ -18,6 +18,10 @@ on:
     - cron: "48 3 * * *"
       timezone: "Europe/Warsaw"
   workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Inny adres strony, np. staging (puste = produkcja)"
+        type: string
 
 # Odczyt kodu wystarcza. Raport idzie jako artefakt, nie commit - nic nie piszemy do repo.
 permissions:
@@ -103,6 +107,7 @@ jobs:
       - name: Audit pmdata.pl
         env:
           GTM_LOADER_GLOB: ${{ secrets.GTM_LOADER_GLOB }}
+          PYTEST_BASE_URL: ${{ inputs.base_url }}
         run: make audit
 
       # always(): raport i trace są najcenniejsze właśnie wtedy, gdy audyt padł.
@@ -137,7 +142,8 @@ jobs:
   # Osobny job, bo prawa do publikacji dostaje tylko on - bez kodu z repo i bez sekretów.
   pages:
     needs: audit
-    if: ${{ !cancelled() && needs.audit.result != 'skipped' }}
+    # Audyt innego adresu nie może nadpisać publicznego raportu z produkcji.
+    if: ${{ !cancelled() && needs.audit.result != 'skipped' && !inputs.base_url }}
     runs-on: ubuntu-24.04
     permissions:
       pages: write
