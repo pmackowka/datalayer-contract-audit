@@ -1,6 +1,44 @@
 # Diagram sekwencji UML: jeden scenariusz audytu
 
-Przykład: użytkownik akceptuje zgody i klika po stronie. Tor B (drift) i proces w GitHub Actions: [README](README.md).
+Proces w GitHub Actions: [README](README.md).
+
+## Dwa etapy weryfikacji
+
+```mermaid
+flowchart TD
+    M1(["$ make check"]):::tool
+    M2(["$ make e2e"]):::tool
+
+    subgraph E1["ETAP 1: dokumentacja ↔ kontrakt"]
+        EV["events.ts<br/>repo personal-page"]:::site --> DR["drift.py<br/>nazwy i parametry"]:::own
+        DR --> CMP["test_drift.py<br/>zielony albo czerwony"]:::own
+    end
+
+    C["contract.py<br/>łącznik obu etapów"]:::own
+
+    subgraph E2["ETAP 2: kontrakt ↔ strona"]
+        SC["test_scenarios.py<br/>robot klika"]:::own --> S["pmdata.pl<br/>dataLayer.push"]:::site
+        S --> CAP["capture.js + capture.py<br/>zapisują każdy push"]:::own
+        CAP --> AS["asercje<br/>zielony albo czerwony"]:::own
+    end
+
+    M1 --> E1
+    M2 --> E2
+    C -->|wzorzec do porównania| CMP
+    C -->|pola, typy, wartości| AS
+
+    classDef tool fill:#2196f340,stroke:#2196f3
+    classDef own fill:#4caf5040,stroke:#4caf50
+    classDef site fill:#f4433640,stroke:#f44336
+```
+
+Kolory: 🟦 komenda, 🟩 ten projekt, 🟥 strona (osobne repo i produkcja).
+
+Push do repo strony nie uruchamia tego CI: zmianę w `events.ts` wyłapie najbliższy nocny przebieg.
+
+## Scenariusz audytu krok po kroku
+
+Przykład: użytkownik akceptuje zgody i klika po stronie.
 
 Druga linia przy strzałce: [plik · narzędzie], które wykonują ten krok.
 
