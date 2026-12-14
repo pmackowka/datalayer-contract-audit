@@ -1,4 +1,4 @@
-"""Sprawdzenia na liście przechwyconych pushy - wspólne dla scenariuszy i raportu."""
+"""Sprawdzenia na liście przechwyconych pushy - dla scenariuszy E2E i testów podsłuchu."""
 
 from collections.abc import Sequence
 
@@ -28,5 +28,6 @@ def contract_errors(pushes: Sequence[CapturedPush]) -> list[str]:
 
 
 def assert_contract(pushes: Sequence[CapturedPush]) -> None:
+    assert pushes, "brak pushy - nie ma czego sprawdzić z kontraktem"
     errors = contract_errors(pushes)
     assert not errors, "pushe niezgodne z kontraktem:\n\n" + "\n\n".join(errors)
