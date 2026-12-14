@@ -14,6 +14,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -31,6 +32,7 @@ from datalayer_audit.report import (
     render_markdown,
     write_report,
 )
+from tests.e2e import test_scenarios as scenarios
 
 WHEN = datetime(2026, 10, 1, 12, 30, 5, tzinfo=UTC)
 PAGE = "https://pmdata.pl/"
@@ -231,6 +233,14 @@ def test_problems_start_with_critical_and_name_the_owner() -> None:
 )
 def test_classify_failure(error: BaseException, expected: str) -> None:
     assert classify_failure(error) == expected
+
+
+def test_empty_article_list_is_a_scenario_failure_not_bad_data() -> None:
+    page = MagicMock()
+    page.evaluate.return_value = []
+    with pytest.raises(pytest.fail.Exception) as excinfo:
+        scenarios.test_article_footer_cta(page, MagicMock(), MagicMock())
+    assert classify_failure(excinfo.value) == "not_run"
 
 
 def test_passed_scenario_is_collapsed_but_shows_what_happened() -> None:

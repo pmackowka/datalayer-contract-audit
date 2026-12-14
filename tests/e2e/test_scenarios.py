@@ -361,7 +361,8 @@ def test_article_footer_cta(
     # konkretnego artykułu nie wywróci scenariusza.
     page.goto("/artykuly/", wait_until="load")
     articles = page.evaluate(ARTICLE_LINKS)
-    assert articles, "lista /artykuly/ nie zawiera żadnego wpisu"
+    if not articles:
+        pytest.fail("lista /artykuly/ nie zawiera żadnego wpisu")
     page.goto(articles[0], wait_until="load")
     # Adres wpisu bez query i fragmentu - tak samo jak clickPageUrl() na stronie.
     article_url = page.url
