@@ -66,6 +66,12 @@ gh workflow run CI -R pmackowka/datalayer-contract-audit
   01.10.2027; po wygaśnięciu `quality` pada, a raport pokazuje „Nie sprawdzono”).
 - **Cron:** GitHub wyłącza go po 60 dniach bez aktywności w repo.
 
+## E-commerce (na atrapie sklepu)
+
+pmdata.pl nie sprzedaje, więc kontrakt `purchase` sprawdzają testy na lokalnej atrapie: `value` =
+suma `price * quantity`, brak e-maili w polach, `{ecommerce: null}` przed zakupem i ten sam
+`transaction_id` wysłany dwa razy.
+
 ## Werdykty w raporcie
 
 1. **Dokumentacja (`events.ts`) ↔ kontrakt:** Zgodne, Niezgodne albo Nie sprawdzono (brak pliku).
