@@ -1,5 +1,13 @@
 """Scenariusze E2E na żywej stronie, domyślnie https://pmdata.pl/ (GTM zablokowany przez osłonę).
 
+Przepływ:
+
+    tests/e2e/conftest.py        loader GTM i zgody
+    ┌ → wejście na stronę        ◀ TU JESTEŚ: wejście do test_scenarios.py
+    │ → kliknięcie               jak użytkownik
+    └ → asercje                  kolejność, parametry, blokada GTM
+      → checks.py, report.py     kontrakt i werdykt
+
 Wzorzec każdego scenariusza:
 1. wejście na stronę (podsłuch i osłona są już zainstalowane przez fixture'y),
 2. zapamiętanie liczby pushy przed akcją,
