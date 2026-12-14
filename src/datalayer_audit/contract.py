@@ -27,7 +27,7 @@ porażek ze wszystkich 12 wariantów unii.
 
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Annotated, Any, Literal, Self
 from urllib.parse import unquote, urlsplit
 
@@ -372,3 +372,27 @@ def validate_ecommerce_push(raw: object) -> Purchase | ClearEcommerce:
     if isinstance(raw, dict) and "event" not in raw:
         return ClearEcommerce.model_validate(raw)
     return Purchase.model_validate(raw)
+
+
+def ecommerce_sequence_errors(payloads: Sequence[object]) -> list[str]:
+    """Błędy niewidoczne w pojedynczym pushu: brak czyszczenia i zdublowany zakup.
+
+    Po odświeżeniu strony log podsłuchu zaczyna się od zera, więc żeby wykryć zakup wysłany
+    drugi raz, podaj pushe z obu odsłon razem. Komunikat nie cytuje transaction_id.
+    """
+    errors: list[str] = []
+    bought: dict[str, int] = {}
+    previous: object = None
+    for index, raw in enumerate(payloads):
+        if isinstance(raw, dict) and raw.get("event") == "purchase":
+            if previous != {"ecommerce": None}:
+                errors.append(f"push #{index}: purchase bez {{ecommerce: null}} tuż przed nim")
+            order = raw.get("ecommerce")
+            transaction = order.get("transaction_id") if isinstance(order, dict) else None
+            if isinstance(transaction, str):
+                if transaction in bought:
+                    first = bought[transaction]
+                    errors.append(f"push #{index}: ten sam transaction_id co push #{first}")
+                bought.setdefault(transaction, index)
+        previous = raw
+    return errors

@@ -64,8 +64,8 @@ Pojedynczy test: `uv run pytest tests/test_smoke.py::test_package_is_importable 
 ## Backlog: użyteczność w dużym e-commerce
 
 Założenie: nad dataLayer pracuje wiele zespołów frontendowych, a raport czyta analityk.
-Punkty 1, 2, 3, 4 i 6 są zrobione; numery zostają. Kontrakt e-commerce (`validate_ecommerce_push`,
-tylko `purchase` i `{ecommerce: null}`) jest poza audytem pmdata.pl.
+Punkty 1, 2, 3, 4 i 6 są zrobione; numery zostają. Kontrakt e-commerce (`validate_ecommerce_push` i
+`ecommerce_sequence_errors`, tylko `purchase` i `{ecommerce: null}`) jest poza audytem pmdata.pl.
 
 - Niesprawdzone na żywo: audyt pod innym adresem. Na localhost strona nie ładuje GTM, więc
   scenariusze ze zgodą tam nie przejdą.

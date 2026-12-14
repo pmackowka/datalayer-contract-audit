@@ -17,7 +17,12 @@ from playwright.sync_api import Page, Route
 from pydantic import ValidationError
 
 from datalayer_audit.capture import DataLayerSpy
-from datalayer_audit.contract import ClearEcommerce, Purchase, validate_ecommerce_push
+from datalayer_audit.contract import (
+    ClearEcommerce,
+    Purchase,
+    ecommerce_sequence_errors,
+    validate_ecommerce_push,
+)
 
 URL = "https://shop.test/"
 
@@ -44,17 +49,50 @@ SHOP = """<html><body><button id="buy">Kup</button><script>
 </script></body></html>"""
 
 
-def test_shop_purchase_passes_the_contract(page: Page, datalayer: DataLayerSpy) -> None:
+def serve_shop(page: Page) -> None:
     def handler(route: Route) -> None:
         route.fulfill(content_type="text/html", body=SHOP % json.dumps(PURCHASE))
 
     page.route(URL, handler)
     page.goto(URL)
+
+
+def test_shop_purchase_passes_the_contract(page: Page, datalayer: DataLayerSpy) -> None:
+    serve_shop(page)
     page.click("#buy")
 
     payloads = [p.payload for p in datalayer.pushes()]
     assert payloads == [{"ecommerce": None}, PURCHASE]
     assert [type(validate_ecommerce_push(p)) for p in payloads] == [ClearEcommerce, Purchase]
+
+
+def test_purchase_repeated_after_reload_is_reported(page: Page, datalayer: DataLayerSpy) -> None:
+    serve_shop(page)
+    page.click("#buy")
+    first = [p.payload for p in datalayer.pushes()]
+    assert ecommerce_sequence_errors(first) == []
+
+    page.reload()
+    page.click("#buy")
+    both = first + [p.payload for p in datalayer.pushes()]
+    assert ecommerce_sequence_errors(both) == ["push #3: ten sam transaction_id co push #1"]
+
+
+def test_purchase_without_transaction_id_is_not_counted_as_duplicate() -> None:
+    push = {"event": "purchase", "ecommerce": {}}
+    clear = {"ecommerce": None}
+    assert ecommerce_sequence_errors([clear, push, clear, push]) == []
+
+
+@pytest.mark.parametrize(
+    "payloads",
+    [[PURCHASE], [{"ecommerce": None}, {"event": "gtm.js"}, PURCHASE]],
+    ids=["no_clear", "push_between_clear_and_purchase"],
+)
+def test_purchase_without_clear_right_before_is_reported(payloads: list[Any]) -> None:
+    errors = ecommerce_sequence_errors(payloads)
+    assert len(errors) == 1
+    assert "bez {ecommerce: null}" in errors[0]
 
 
 @pytest.mark.parametrize(
