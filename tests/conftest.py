@@ -133,7 +133,7 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
         return
     report = AuditReport(
         generated_at=datetime.now(UTC),
-        base_url=str(session.config.getini("base_url")),
+        base_url=str(session.config.getoption("base_url")),
         scenarios=scenarios,
     )
     paths = write_report(report, Path(out_dir))
