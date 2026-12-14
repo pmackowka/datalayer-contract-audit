@@ -1,4 +1,13 @@
-"""Osłona sieci bez przeglądarki: konfiguracja loadera GTM, wzorce blokad i ich podpięcie."""
+"""Osłona sieci bez przeglądarki: konfiguracja loadera GTM, wzorce blokad i ich podpięcie.
+
+Przepływ:
+
+    wartości i adresy wpisane w tym pliku
+    ┌ → przypadek testowy       ◀ TU JESTEŚ: wejście do test_guard_config.py
+    │ → guard.py                zmienna środowiskowa, wzorce, blokady
+    └ → assert                  błąd, dopasowanie albo etykieta
+      → make check i CI         bez przeglądarki i sieci
+"""
 
 import re
 from unittest.mock import MagicMock
