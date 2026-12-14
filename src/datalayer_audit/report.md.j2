@@ -1,3 +1,11 @@
+{#- Przepływ:
+
+    report.py                    model raportu i słownik TEXT
+    ┌ → nagłówek i problemy      ◀ TU JESTEŚ: wejście do report.md.j2
+    │ → wskaźniki i zdarzenia    tabele Markdown
+    └ → scenariusze              zwijane bloki <details>
+      → podsumowanie joba        GitHub Actions i plik .md
+-#}
 {#- Lustro report.html.j2: te same sekcje, ta sama kolejność, teksty ze słownika TEXT.
     <details> to HTML, który GitHub renderuje w Markdownie - scenariusze zwijają się
     tak jak w raporcie HTML, a nieudane są rozwinięte (atrybut open). #}
