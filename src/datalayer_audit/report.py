@@ -269,6 +269,16 @@ class AuditReport(BaseModel):
                 row.checked = row.fired > 0
         return list(rows.values())
 
+    def _event_detail(self, event: EventSummary) -> str:
+        """Błędy kontraktu i scenariusze, w których zdarzenie przyszło zepsute."""
+        titles = [
+            s.title
+            for s in self.scenarios
+            if any(p.kind == event.event and p.contract_error for p in s.pushes)
+        ]
+        where = f" (scenariusz: {', '.join(titles)})" if titles else ""
+        return "; ".join(event.errors) + where
+
     @computed_field  # type: ignore[prop-decorator]
     @property
     def problems(self) -> list[Problem]:
@@ -279,7 +289,7 @@ class AuditReport(BaseModel):
                 owner=e.owner,
                 subject=e.event,
                 what=STATUS_LABELS[e.status],
-                detail="; ".join(e.errors),
+                detail=self._event_detail(e),
             )
             for e in self.events
             if e.status not in ("ok", "unchecked")
@@ -310,6 +320,7 @@ class AuditReport(BaseModel):
             )
             for s in self.scenarios
             if s.outcome != "passed"
+            and not (s.outcome == "failed" and any(p.contract_error for p in s.pushes))
         ]
         if self.plan_in_sync is False:
             found.append(

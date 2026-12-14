@@ -152,6 +152,16 @@ def test_every_result_says_what_it_means() -> None:
     assert [m.meaning for m in stuck.metrics] == [m.if_not for m in stuck.metrics]
 
 
+def test_one_broken_push_is_one_problem_not_two() -> None:
+    broken = scenario("LinkedIn", [click("linkedin_click")], "failed")
+    order = scenario("czat", [click("chat_open")], "failed")
+    rows = {p.subject: p for p in report(broken, order).problems}
+    assert "LinkedIn" not in rows
+    assert rows["linkedin_click"].owner == "frontend: kontakt"
+    assert "(scenariusz: LinkedIn)" in rows["linkedin_click"].detail
+    assert rows["czat"].owner == "frontend"
+
+
 def test_html_escapes_payload_from_the_page() -> None:
     # outbound_url pochodzi z href na stronie - może zawierać dowolny tekst, także HTML.
     evil = click("linkedin_click", outbound_url="<script>alert(1)</script>")
