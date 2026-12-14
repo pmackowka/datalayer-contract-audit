@@ -1,5 +1,13 @@
 """Testy kontraktu bez przeglądarki: test pozytywny i negatywny na każdą regułę.
 
+Przepływ:
+
+    pushe przepisane ręcznie z kodu strony
+    ┌ → przykład dobry i zepsuty   ◀ TU JESTEŚ: wejście do test_contract.py
+    │ → validate_push()            woła contract.py
+    └ → assert                     model albo oczekiwany typ błędu
+      → make check i CI            zielone albo czerwone
+
 Payloady pozytywne są przepisane 1:1 z BaseLayout.astro i komponentów strony. Jeśli
 kontrakt odrzuci któryś z nich, to kontrakt rozjechał się z implementacją.
 Negatywne sprawdzają `type` błędu pydantic, a nie treść komunikatu - typ jest stabilny,
