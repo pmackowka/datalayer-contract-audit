@@ -18,9 +18,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Codziennie 03:48 czasu polskiego przez cały rok - `timezone` sam przesuwa godzinę
-  # w UTC przy zmianie czasu. Nieokrągła minuta i noc omijają szczyt kolejki
-  # zaplanowanych workflow (pełne godziny), w którym start potrafi się opóźnić o godziny.
   schedule:
     - cron: "48 3 * * *"
       timezone: "Europe/Warsaw"
@@ -30,14 +27,12 @@ on:
         description: "Inny adres strony, np. staging (puste = produkcja)"
         type: string
 
-# Odczyt kodu wystarcza. Raport idzie jako artefakt, nie commit - nic nie piszemy do repo.
 permissions:
   contents: read
 
-# ubuntu-24.04 zamiast ubuntu-latest: od 19.10.2026 `latest` przechodzi na Ubuntu 26,
-# a `playwright install --with-deps` instaluje biblioteki systemowe konkretnej dystrybucji.
-# Przypięta wersja = runner zmienia się wtedy, gdy my tak zdecydujemy, a nie GitHub.
 jobs:
+  # SPRAWDZA KOD: lint, typy, testy i zgodność kontraktu z events.ts (make check).
+  # Nie wchodzi na pmdata.pl i nie tworzy raportu.
   quality:
     runs-on: ubuntu-24.04
     env:
@@ -45,9 +40,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # Repo strony jest prywatne. Fine-grained PAT z jednym uprawnieniem
-      # (Contents: read) wyłącznie dla personal-page - wyciek tokenu daje tylko odczyt
-      # jednego repo. sparse-checkout pobiera jeden plik zamiast całej strony.
       - name: Checkout tracking plan (personal-page)
         uses: actions/checkout@v5
         with:
@@ -61,37 +53,28 @@ jobs:
         with:
           enable-cache: true
 
-      # --frozen: CI testuje dokładnie wersje z uv.lock, a nie najnowsze z PyPI.
       - run: uv sync --frozen
 
-      # Obraz runnera ma preinstalowane repo apt Microsoftu (dotnet, azure-cli itp.).
-      # Chromium go nie potrzebuje, a jego chwilowy 403 wywraca apt-get update
-      # w --with-deps (run 37198775026). Usuwamy po treści, nie po nazwie pliku.
       - run: sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm -f
 
-      # --with-deps doinstalowuje biblioteki systemowe Chromium (Ubuntu ich nie ma).
-      # Smoke test i testy podsłuchu w make check potrzebują przeglądarki, nie sieci.
       - run: uv run playwright install --with-deps --only-shell chromium
 
-      # CI=true ustawia GitHub - test driftu bez pliku planu wtedy pada, a nie się pomija.
       - run: make check
 
+  # TWORZY RAPORT: robot przechodzi pmdata.pl, a make audit zapisuje JSON, MD i HTML.
+  # Raport widać w podsumowaniu przebiegu i w artefakcie (30 dni).
   audit:
-    # Po quality, ale także czerwonym: drift kontraktu nie blokuje audytu strony.
     needs: quality
     if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
     env:
       TRACKING_PLAN_PATH: _ext/personal-page/src/data/events.ts
-    # Twarda zasada 4: nigdy dwa audyty naraz. Drugi czeka, nie anuluje pierwszego.
     concurrency:
       group: audit-production
       cancel-in-progress: false
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      # Raport porównuje kontrakt z planem strony. continue-on-error: wygasły token ma dać
-      # w raporcie „Nie sprawdzono”, a nie zatrzymać audyt.
       - name: Checkout tracking plan (personal-page)
         continue-on-error: true
         uses: actions/checkout@v5
@@ -105,30 +88,21 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --frozen
-      # Ta sama osłona co w quality: repo Microsoftu nie może zablokować audytu.
       - run: sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm -f
       - run: uv run playwright install --with-deps --only-shell chromium
 
-      # Ścieżka loadera GTM z sekretu - w publicznym repo nie zapisujemy jej w kodzie.
-      # GitHub maskuje wartości sekretów w logach.
       - name: Audit pmdata.pl
         env:
           GTM_LOADER_GLOB: ${{ secrets.GTM_LOADER_GLOB }}
           PYTEST_BASE_URL: ${{ inputs.base_url }}
         run: make audit
 
-      # always(): raport i trace są najcenniejsze właśnie wtedy, gdy audyt padł.
       - name: Report in job summary
         if: always()
         run: cat reports/*.md >> "$GITHUB_STEP_SUMMARY" || echo "brak raportu" >> "$GITHUB_STEP_SUMMARY"
 
-      # Tylko raport. Repo jest publiczne, a artefakty pobierze każdy zalogowany
-      # użytkownik GitHuba - trace Playwrighta (test-results/) zawiera zrzuty ekranu
-      # i DOM z adresem e-mail odkrytym w scenariuszu email_reveal. Trace oglądamy
-      # lokalnie: make audit, potem playwright show-trace.
       - name: Upload report
         if: always()
-        # v6: pierwsza wersja domyślnie na Node 24 (v4 działa na wycofywanym Node 20).
         uses: actions/upload-artifact@v6
         with:
           name: audit-${{ github.run_id }}
@@ -136,7 +110,6 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
-      # Na Pages idzie sam HTML, także z czerwonego przebiegu. Bez trace (patrz wyżej).
       - name: Prepare Pages site
         if: always() && hashFiles('reports/*.html') != ''
         run: mkdir -p site && cp reports/*.html site/index.html
@@ -146,10 +119,10 @@ jobs:
         with:
           path: site
 
-  # Osobny job, bo prawa do publikacji dostaje tylko on - bez kodu z repo i bez sekretów.
+  # PUBLIKUJE RAPORT: HTML z joba audit trafia na GitHub Pages i zastępuje poprzedni.
+  # Niczego nie sprawdza i nie liczy.
   pages:
     needs: audit
-    # Audyt innego adresu nie może nadpisać publicznego raportu z produkcji.
     if: ${{ !cancelled() && needs.audit.result != 'skipped' && !inputs.base_url }}
     runs-on: ubuntu-24.04
     permissions:
