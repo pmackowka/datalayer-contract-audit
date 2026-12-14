@@ -38,24 +38,14 @@ Potrzebujesz `make` i [uv](https://docs.astral.sh/uv/).
 
 ```bash
 make setup             # Python 3.12, .venv, biblioteki, Chromium bez okna
-cp .env.example .env   # wpisz GTM_LOADER_GLOB (potrzebne dla e2e i audit)
+cp .env.example .env   # wpisz GTM_LOADER_GLOB: wzorzec ścieżki loadera GTM (e2e i audit)
 ```
 
-| Komenda | Co robi | Wchodzi na pmdata.pl | Kiedy |
-|---|---|---|---|
-| `make check` | lint, typy, testy kodu i kontrakt ↔ `events.ts` | nie | po zmianie kodu tego projektu albo `events.ts` strony |
-| `make e2e` | 13 scenariuszy, wynik w terminalu (`make e2e-headed`: w widocznym oknie) | tak | po zmianie scenariusza |
-| `make audit` | te same scenariusze, kontrakt ↔ `events.ts` i raport (`make audit-open`: otwiera go w Chrome) | tak | gdy chcesz raport, np. po wdrożeniu strony |
-
-Scenariusze leżą w [`tests/e2e/test_scenarios.py`](tests/e2e/test_scenarios.py); np.
-`test_email_reveal_then_click` odkrywa adres e-mail i klika w niego.
-
-`make audit` nie zawiera `make check`. W `reports/` zostają raporty z trzech ostatnich
-przebiegów. Bez `events.ts` (prywatne repo strony) test driftu jest pominięty.
-
-`GTM_LOADER_GLOB` to wzorzec ścieżki first-party loadera GTM, który testy blokują. Przy błędnym
-wzorcu GTM się załaduje, a audyt przerwie się na pierwszym scenariuszu ze zgodą. Inny adres tej
-samej strony (np. staging) podaje zmienna `PYTEST_BASE_URL`.
+| Komenda | Co robi | Wchodzi na pmdata.pl | Rusza z workflow | Kiedy |
+|---|---|---|---|---|
+| `make check` | lint, typy, testy kodu i kontrakt ↔ `events.ts` | nie | tak | po zmianie kodu tego projektu albo `events.ts` strony |
+| `make e2e` | 13 scenariuszy, wynik w terminalu (`make e2e-headed`: w widocznym oknie) | tak | nie | po zmianie scenariusza w [`tests/e2e/test_scenarios.py`](tests/e2e/test_scenarios.py), np. `test_email_reveal_then_click` (odkrycie i kliknięcie adresu e-mail) |
+| `make audit` | te same scenariusze, kontrakt ↔ `events.ts` i raport (`make audit-open`: otwiera go w Chrome) | tak | tak | gdy chcesz raport, np. po wdrożeniu strony |
 
 ## GitHub Actions
 
