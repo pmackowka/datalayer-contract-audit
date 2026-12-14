@@ -127,6 +127,7 @@ class PushRecord(BaseModel):
 class ScenarioResult(BaseModel):
     node_id: str
     title: str
+    steps: str = ""
     outcome: Outcome
     failure: str | None = None
     duration_s: float
@@ -408,6 +409,8 @@ TEXT: dict[str, str] = {
     "col_valid": "Zgodne",
     "col_status": "Status",
     "pushes": "pushy",
+    "steps": "Co zrobił robot",
+    "captured": "Co trafiło do dataLayer",
     "blocked": "Zablokowane żądania (GTM nie załadowany, więc nic nie trafia do GA4)",
 }
 

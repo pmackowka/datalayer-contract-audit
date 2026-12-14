@@ -46,6 +46,7 @@ def scenario(title: str, payloads: list[Any], outcome: Outcome = "passed") -> Sc
     return ScenarioResult(
         node_id=f"tests/e2e/test_x.py::{title}",
         title=title,
+        steps="Wejście na stronę.",
         outcome=outcome,
         failure=None if outcome == "passed" else "AssertionError: boom",
         duration_s=1.0,
@@ -222,10 +223,11 @@ def test_classify_failure(error: BaseException, expected: str) -> None:
     assert classify_failure(error) == expected
 
 
-def test_passed_scenario_hides_pushes_in_both_views() -> None:
+def test_passed_scenario_is_collapsed_but_shows_what_happened() -> None:
     r = report(scenario("czat", [click("chat_open")]))
     for view in (render_markdown(r), render_html(r)):
-        assert "&#34;chat_open&#34;" not in view and '"chat_open"' not in view
+        assert "Wejście na stronę." in view
+        assert '"chat_open"' in view
         assert "<details open>" not in view
 
 

@@ -3,7 +3,7 @@
     report.py                    model raportu i słownik TEXT
     ┌ → nagłówek i problemy      ◀ TU JESTEŚ: wejście do report.md.j2
     │ → wskaźniki i zdarzenia    tabele Markdown
-    └ → scenariusze              zwijane bloki <details>
+    └ → scenariusze              po rozwinięciu kroki i pushe
       → podsumowanie joba        GitHub Actions i plik .md
 -#}
 {#- Lustro report.html.j2: te same sekcje, ta sama kolejność, teksty ze słownika TEXT.
@@ -62,7 +62,15 @@
 ~~~~~~
 
 {% endif %}
-{% for p in s.pushes if s.has_problem %}
+{% if s.steps %}
+**{{ t.steps }}:** {{ s.steps }}
+
+{% endif %}
+{% if s.pushes %}
+**{{ t.captured }}:**
+
+{% endif %}
+{% for p in s.pushes %}
 - #{{ p.index }} · {{ "%.0f" | format(p.t_ms) }} ms · `{{ p.payload | tojson | replace("`", "\\u0060") }}`{% if p.contract_error %}<br>❌ {{ safe(p.contract_error) }}{% endif %}
 
 {% endfor %}

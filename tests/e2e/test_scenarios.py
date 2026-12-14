@@ -73,7 +73,11 @@ def assert_gtm_blocked(
 def test_no_gtm_before_consent(
     page: Page, datalayer: DataLayerSpy, network_guard: NetworkGuard
 ) -> None:
-    """Wczytanie strony bez decyzji: consent default, GTM nie startuje."""
+    """Wczytanie strony bez decyzji: consent default, GTM nie startuje.
+
+    Wejście na stronę jako nowy użytkownik, bez dotykania banera.
+    Sprawdzone: są tylko domyślne zgody, a strona nie próbuje pobrać GTM.
+    """
     open_home(page)
     pushes = datalayer.pushes()
     # Loader GTM zapisuje dane w localStorage, a to wymaga zgody (art. 399 PKE) - przed
@@ -99,7 +103,11 @@ def test_banner_decision(
     analytics: str,
     assert_gtm_blocked: Callable[[], None],
 ) -> None:
-    """Decyzja w banerze zgód."""
+    """Decyzja w banerze zgód.
+
+    Wejście jako nowy użytkownik i jedno kliknięcie w banerze: akceptacja albo odrzucenie.
+    Sprawdzone: zdarzenia zgód we właściwej kolejności, GTM tylko po akceptacji.
+    """
     open_home(page)
     expect(page.locator(BANNER)).to_be_visible()
     before = len(datalayer.pushes())
@@ -120,7 +128,11 @@ def test_banner_decision(
 def test_custom_settings_analytics_only(
     page: Page, datalayer: DataLayerSpy, assert_gtm_blocked: Callable[[], None]
 ) -> None:
-    """Ustawienia własne: włączona analityka."""
+    """Ustawienia własne: włączona analityka.
+
+    Wejście jako nowy użytkownik, otwarcie ustawień w banerze, włączenie analityki, zapis.
+    Sprawdzone: zgoda analityczna trafia do dataLayer przed startem GTM.
+    """
     open_home(page)
     before = len(datalayer.pushes())
 
@@ -147,7 +159,11 @@ def test_returning_user_replays_consent_before_gtm(
     returning_user: Callable[..., None],
     assert_gtm_blocked: Callable[[], None],
 ) -> None:
-    """Powracający użytkownik: zgody odtworzone przed GTM."""
+    """Powracający użytkownik: zgody odtworzone przed GTM.
+
+    Wejście z zapisaną wcześniej zgodą analityczną, bez kliknięć.
+    Sprawdzone: zgody wracają przed startem GTM, a baner się nie pokazuje.
+    """
     returning_user(analytics=True)
     open_home(page)
     assert_gtm_blocked()
@@ -170,7 +186,11 @@ def test_returning_user_replays_consent_before_gtm(
 def test_footer_reaccept_does_not_repeat_analytics(
     page: Page, datalayer: DataLayerSpy, returning_user: Callable[..., None]
 ) -> None:
-    """Ponowna akceptacja ze stopki: bez drugiej zgody analitycznej i drugiego GTM."""
+    """Ponowna akceptacja ze stopki: bez drugiej zgody analitycznej i drugiego GTM.
+
+    Wejście z zapisaną zgodą, otwarcie ustawień ze stopki i ponowna akceptacja.
+    Sprawdzone: odsłona nie zostanie policzona dwa razy.
+    """
     returning_user(analytics=True)
     open_home(page)
     before = len(datalayer.pushes())
@@ -192,7 +212,11 @@ def test_footer_reaccept_does_not_repeat_analytics(
 def test_no_events_without_analytics_consent(
     page: Page, datalayer: DataLayerSpy, returning_user: Callable[..., None]
 ) -> None:
-    """Odmowa zgody: kliknięcia nie trafiają do dataLayer."""
+    """Odmowa zgody: kliknięcia nie trafiają do dataLayer.
+
+    Wejście z zapisaną odmową i kliknięcie odkrycia adresu e-mail.
+    Sprawdzone: bez zgody kliknięcie nie zostawia śladu w dataLayer.
+    """
     returning_user(analytics=False)
     open_home(page)
     before = len(datalayer.pushes())
@@ -213,7 +237,11 @@ def test_no_events_without_analytics_consent(
 def test_email_reveal_then_click(
     page: Page, datalayer: DataLayerSpy, returning_user: Callable[..., None]
 ) -> None:
-    """E-mail: odkrycie adresu, potem kliknięcie."""
+    """E-mail: odkrycie adresu, potem kliknięcie.
+
+    Wejście ze zgodą, odkrycie adresu e-mail i kliknięcie w niego (poczta zablokowana).
+    Sprawdzone: dwa zdarzenia, a adres e-mail nie trafia do danych.
+    """
     returning_user(analytics=True)
     open_home(page)
     before = len(datalayer.pushes())
@@ -237,7 +265,11 @@ def test_email_reveal_then_click(
 def test_linkedin_click_params(
     page: Page, datalayer: DataLayerSpy, returning_user: Callable[..., None]
 ) -> None:
-    """Przejście na LinkedIn (sekcja O mnie)."""
+    """Przejście na LinkedIn (sekcja O mnie).
+
+    Wejście ze zgodą i kliknięcie przycisku LinkedIn (wyjście ze strony zablokowane).
+    Sprawdzone: jedno zdarzenie z adresem profilu i stroną kliknięcia.
+    """
     returning_user(analytics=True)
     open_home(page)
     before = len(datalayer.pushes())
@@ -259,7 +291,11 @@ def test_linkedin_click_params(
 def test_github_click_from_hero(
     page: Page, datalayer: DataLayerSpy, returning_user: Callable[..., None]
 ) -> None:
-    """Przejście na GitHub (przycisk w Hero)."""
+    """Przejście na GitHub (przycisk w Hero).
+
+    Wejście ze zgodą i kliknięcie przycisku GitHub na górze strony (wyjście zablokowane).
+    Sprawdzone: jedno zdarzenie z adresem profilu i stroną kliknięcia.
+    """
     returning_user(analytics=True)
     open_home(page)
     before = len(datalayer.pushes())
@@ -281,7 +317,11 @@ def test_chat_open_fires_on_every_open(
     network_guard: NetworkGuard,
     returning_user: Callable[..., None],
 ) -> None:
-    """Czat: otwarcie dwa razy w jednej wizycie."""
+    """Czat: otwarcie dwa razy w jednej wizycie.
+
+    Wejście ze zgodą, otwarcie czatu, zamknięcie i ponowne otwarcie, bez wiadomości.
+    Sprawdzone: zdarzenie przy każdym otwarciu, nic przy zamknięciu.
+    """
     returning_user(analytics=True)
     open_home(page)
     before = len(datalayer.pushes())
@@ -310,7 +350,12 @@ ARTICLE_LINKS = """[...new Set([...document.querySelectorAll('main a[href^="/art
 def test_article_footer_cta(
     page: Page, datalayer: DataLayerSpy, returning_user: Callable[..., None]
 ) -> None:
-    """Artykuł: e-mail w stopce wpisu i GitHub w stopce strony."""
+    """Artykuł: e-mail w stopce wpisu i GitHub w stopce strony.
+
+    Wejście ze zgodą na listę artykułów, otwarcie pierwszego wpisu, odkrycie adresu
+    pod wpisem i kliknięcie ikony GitHub w stopce.
+    Sprawdzone: oba zdarzenia wskazują stronę tego artykułu.
+    """
     returning_user(analytics=True)
     # Najnowszy wpis z listy zamiast zaszytego adresu: usunięcie albo zmiana nazwy
     # konkretnego artykułu nie wywróci scenariusza.
@@ -343,7 +388,11 @@ def test_article_footer_cta(
 def test_mobile_menu_open(
     page: Page, datalayer: DataLayerSpy, returning_user: Callable[..., None]
 ) -> None:
-    """Menu mobilne (390×844)."""
+    """Menu mobilne (390×844).
+
+    Wejście ze zgodą na ekranie wielkości telefonu i kliknięcie przycisku menu.
+    Sprawdzone: jedno zdarzenie otwarcia menu.
+    """
     # Hamburger jest widoczny tylko poniżej 68.75em, czyli 1100 px (Header.astro).
     page.set_viewport_size({"width": 390, "height": 844})
     returning_user(analytics=True)

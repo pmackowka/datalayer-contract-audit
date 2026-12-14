@@ -122,6 +122,13 @@ def _title(item: pytest.Item) -> str:
     return f"{title} ({', '.join(ids)})" if ids else title
 
 
+def _steps(item: pytest.Item) -> str:
+    """Docstring scenariusza bez pierwszej linii (tytułu): co robot zrobił i co sprawdził."""
+    func = getattr(item, "function", None)
+    lines = (func.__doc__ or "").strip().splitlines()[1:] if func else []
+    return " ".join(line.strip() for line in lines if line.strip())
+
+
 def _scenario(item: pytest.Item) -> ScenarioResult | None:
     report = item.stash.get(REPORT, None)
     if report is None:
@@ -136,6 +143,7 @@ def _scenario(item: pytest.Item) -> ScenarioResult | None:
     return ScenarioResult(
         node_id=item.nodeid,
         title=_title(item),
+        steps=_steps(item),
         outcome=item.stash.get(OUTCOME, report.outcome),
         failure=failure,
         duration_s=report.duration,

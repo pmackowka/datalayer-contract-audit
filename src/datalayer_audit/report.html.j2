@@ -3,7 +3,7 @@
     report.py                    model raportu i słownik TEXT
     ┌ → nagłówek i problemy      ◀ TU JESTEŚ: wejście do report.html.j2
     │ → wskaźniki i zdarzenia    pełny obraz
-    └ → scenariusze              pushe tylko przy problemie
+    └ → scenariusze              po rozwinięciu kroki i pushe
       → artefakt CI i Pages      jeden plik HTML
 -#}
 <!doctype html>
@@ -155,7 +155,9 @@
     </summary>
     <div class="body">
       {% if s.failure %}<pre>{{ s.failure }}</pre>{% endif %}
-      {% if s.has_problem %}
+      {% if s.steps %}<p><strong>{{ t.steps }}:</strong> {{ s.steps }}</p>{% endif %}
+      {% if s.pushes %}
+      <p><strong>{{ t.captured }}:</strong></p>
       <ol class="pushes">
       {% for p in s.pushes %}
         <li>

@@ -75,8 +75,8 @@ Wdrażamy podczas przejścia po projekcie, przy pliku, w którym zmiana powstaje
 5. Warunkowo: eksport JSON Schema kontraktu, dopiero gdy zespół frontendowy chce walidować
    pushe we własnych testach.
 6. Raport do przeczytania w minutę: na górze werdykt i tylko problemy; z tabeli zdarzeń znika
-   kolumna „Wystąpiło w scenariuszach” (lista nazw rozpycha wiersz na cały ekran); pushe
-   pokazywane tylko dla nieudanych scenariuszy. Nowy wygląd HTML i MD.
+   kolumna „Wystąpiło w scenariuszach” (lista nazw rozpycha wiersz na cały ekran); scenariusze
+   zwinięte, po rozwinięciu kroki robota i pushe (od 2026-12-14). Nowy wygląd HTML i MD.
    (`report.html.j2`, `report.md.j2`, `report.py`, `tests/test_report.py`)
 
 Odrzucone na teraz: historia w BigQuery i dashboard (wróci przy wielu zespołach i przebiegach),
