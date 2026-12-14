@@ -39,20 +39,20 @@ class EventSpec(NamedTuple):
 
 # Kolejność = kolejność wierszy w raporcie. critical: zgody (prawo) i główne konwersje.
 EVENT_SPECS: dict[str, EventSpec] = {
-    "cookie_consent_update": EventSpec("Decyzja o zgodach (każda)", "zgody", "critical"),
+    "cookie_consent_update": EventSpec("Decyzja o zgodach (każda)", "frontend: zgody", "critical"),
     # „udzielona”, a nie „tylko”: zdarzenie leci przy każdej decyzji zawierającej tę zgodę.
     "cookie_consent_analytics": EventSpec(
-        "Zgoda analityczna udzielona (w dowolnej decyzji)", "zgody", "critical"
+        "Zgoda analityczna udzielona (w dowolnej decyzji)", "frontend: zgody", "critical"
     ),
-    "email_reveal": EventSpec("Odkrycie adresu e-mail", "kontakt", "warning"),
-    "email_click": EventSpec("Kliknięcie w adres e-mail", "kontakt", "critical"),
-    "linkedin_click": EventSpec("Przejście na LinkedIn", "kontakt", "critical"),
-    "chat_open": EventSpec("Otwarcie czatu z bliźniakiem AI", "kontakt", "warning"),
-    "mobile_menu_open": EventSpec("Otwarcie menu mobilnego", "nawigacja", "warning"),
-    "github_click": EventSpec("Przejście na GitHub", "nawigacja", "warning"),
+    "email_reveal": EventSpec("Odkrycie adresu e-mail", "frontend: kontakt", "warning"),
+    "email_click": EventSpec("Kliknięcie w adres e-mail", "frontend: kontakt", "critical"),
+    "linkedin_click": EventSpec("Przejście na LinkedIn", "frontend: kontakt", "critical"),
+    "chat_open": EventSpec("Otwarcie czatu z bliźniakiem AI", "frontend: kontakt", "warning"),
+    "mobile_menu_open": EventSpec("Otwarcie menu mobilnego", "frontend: nawigacja", "warning"),
+    "github_click": EventSpec("Przejście na GitHub", "frontend: nawigacja", "warning"),
 }
 assert set(EVENT_SPECS) == TRACKING_PLAN_EVENTS, "rejestr zdarzeń rozjechał się z planem"
-_UNPLANNED = EventSpec("Spoza planu", "analityka", "warning")
+_UNPLANNED = EventSpec("Spoza planu", "frontend", "warning")
 
 STATUS_LABELS: dict[Status, str] = {
     "ok": "zgodne",
@@ -291,7 +291,7 @@ class AuditReport(BaseModel):
         found += [
             Problem(
                 severity="critical",
-                owner="zgody",
+                owner="frontend: zgody",
                 subject=kind,
                 what=STATUS_LABELS["invalid"],
                 detail="; ".join(errors),
@@ -301,7 +301,7 @@ class AuditReport(BaseModel):
         found += [
             Problem(
                 severity="critical" if s.outcome == "failed" else "warning",
-                owner="analityka",
+                owner="frontend" if s.outcome == "failed" else "analityka (audyt)",
                 subject=s.title,
                 what=OUTCOME_LABELS[s.outcome],
                 detail=(s.failure or "")
@@ -315,7 +315,7 @@ class AuditReport(BaseModel):
             found.append(
                 Problem(
                     severity="warning",
-                    owner="analityka",
+                    owner="analityka (audyt)",
                     subject="events.ts",
                     what="kontrakt niezgodny z dokumentacją",
                     detail="",
@@ -394,9 +394,9 @@ TEXT: dict[str, str] = {
     "site_check": "Strona ↔ kontrakt",
     "problems": "Problemy",
     "no_problems": "Brak problemów",
-    "no_problems_hint": "Gdyby coś się nie zgadzało, byłaby tu lista z wagą i właścicielem.",
+    "no_problems_hint": "Gdyby coś się nie zgadzało, byłaby tu lista z wagą i tym, kto naprawia.",
     "col_severity": "Waga",
-    "col_owner": "Właściciel",
+    "col_owner": "Kto naprawia",
     "col_subject": "Czego dotyczy",
     "col_what": "Problem",
     "col_detail": "Szczegóły",

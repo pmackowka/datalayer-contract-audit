@@ -97,7 +97,7 @@ Te komendy działają tylko lokalnie i nie zmieniają publicznego raportu.
    - **Niezgodne:** dane w dataLayer odbiegają od kontraktu.
    - **Audyt niepełny:** scenariusz utknął (np. timeout), więc o jego zdarzeniach nic nie wiadomo.
 
-Niżej są problemy z wagą i właścicielem, krytyczne pierwsze, a pod nimi trzy wskaźniki:
+Niżej są problemy z wagą i tym, kto naprawia, krytyczne pierwsze, a pod nimi trzy wskaźniki:
 pokrycie planu, zgodność z kontraktem i scenariusze.
 
 ## Bezpieczeństwo produkcji

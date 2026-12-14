@@ -204,8 +204,8 @@ def test_problems_start_with_critical_and_name_the_owner() -> None:
         )
     )
     critical = [(p.subject, p.owner) for p in r.problems if p.severity == "critical"]
-    assert ("gtag:consent:update", "zgody") in critical
-    assert ("email_click", "kontakt") in critical
+    assert ("gtag:consent:update", "frontend: zgody") in critical
+    assert ("email_click", "frontend: kontakt") in critical
     assert [p.severity for p in r.problems] == sorted(p.severity for p in r.problems)
     assert r.verdict == "bad"
 
