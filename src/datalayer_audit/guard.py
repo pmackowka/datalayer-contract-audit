@@ -3,6 +3,14 @@
 Route działa na poziomie kontekstu przeglądarki, więc obejmuje każdą stronę i każdy
 popup (np. link LinkedIn albo GitHub z target=_blank). `abort` kończy żądanie błędem sieci, zanim
 cokolwiek wyjdzie z maszyny - to nie jest filtr po fakcie.
+
+Przepływ:
+
+    tests/conftest.py            tworzy NetworkGuard
+    ┌ → install(context)         ◀ TU JESTEŚ: wejście do guard.py
+    │ → pasujące żądanie         GTM, Google, LinkedIn, GitHub, czat → abort
+    └ → lista zablokowanych      kategoria i domena
+      → asercje i raport         conftest.py, report.py
 """
 
 import os
