@@ -1,4 +1,12 @@
-"""Pomocniki scenariuszy na produkcyjnym pmdata.pl."""
+"""Pomocniki scenariuszy na produkcyjnym pmdata.pl.
+
+Przepływ:
+
+    tests/conftest.py            osłona sieci i podsłuch
+    ┌ → gtm_glob                 ◀ TU JESTEŚ: wejście do tests/e2e/conftest.py
+    │ → returning_user           zgoda w localStorage przed wejściem
+    └ → test_scenarios.py        klika i sprawdza pushe
+"""
 
 import json
 from collections.abc import Callable
