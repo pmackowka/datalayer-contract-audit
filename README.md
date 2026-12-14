@@ -21,14 +21,15 @@ sprawdza to codziennie, bez klikania w GTM Preview.
 3. **Scenariusze:** testy klikają zgody, e-mail, LinkedIn, GitHuba, czat, menu i stopkę artykułu.
 4. **Raport:** JSON, z którego powstają HTML i Markdown.
 
-| | Audyt | Drift |
+| | Strona ↔ kontrakt | Dokumentacja ↔ kontrakt |
 |---|---|---|
 | Pytanie | Czy strona wysyła to, czego oczekuje kontrakt? | Czy kontrakt zgadza się z `events.ts`? |
 | Wchodzi na pmdata.pl | tak | nie |
-| Lokalnie | `make e2e` / `make audit` | `make check` |
-| W CI | job `audit`: co noc i ręcznie | job `quality`: push, PR i co noc |
+| Lokalnie | `make audit` (raport), `make e2e` | `make audit` (raport), `make check` (lista różnic) |
+| W CI | job `audit`: co noc i ręcznie | job `quality`: push, PR i co noc; wynik także w raporcie |
 
-Drift porównuje tylko nazwy zdarzeń i parametrów. Diagramy: [`uml-diagram.md`](uml-diagram.md).
+`make audit` sprawdza oba i zapisuje jeden raport. Porównanie z `events.ts` obejmuje tylko
+nazwy zdarzeń i parametrów. Diagramy: [`uml-diagram.md`](uml-diagram.md).
 
 ## Jak wygląda wykryta regresja
 
@@ -53,7 +54,8 @@ Bez `events.ts` (prywatne repo strony) test driftu na prawdziwym pliku jest pomi
 
 Skopiuj konfigurację (`cp .env.example .env`) i wpisz `GTM_LOADER_GLOB`: wzorzec ścieżki
 first-party loadera GTM, który testy blokują. Przy błędnym wzorcu GTM się załaduje.
-Scenariusze są napisane pod pmdata.pl i odwiedzają produkcję.
+Scenariusze są napisane pod pmdata.pl i domyślnie odwiedzają produkcję; inny adres tej samej
+strony (np. staging) podaje zmienna `PYTEST_BASE_URL`.
 
 ```bash
 make audit-open   # scenariusze + raport w reports/, otwiera Chrome
@@ -74,15 +76,16 @@ make help         # pełna lista
   01.10.2027; po wygaśnięciu `quality` pada).
 - **Cron:** GitHub wyłącza go po 60 dniach bez aktywności w repo.
 
-## Werdykt w raporcie
+## Werdykty w raporcie
 
-„Zgodny z planem” tylko przy 100% we wszystkich trzech wskaźnikach:
+1. **Dokumentacja (`events.ts`) ↔ kontrakt:** Zgodne, Niezgodne albo Nie sprawdzono (brak pliku).
+2. **Strona ↔ kontrakt:**
+   - **Zgodne:** wszystkie 8 zdarzeń, każdy push (także `gtag`) i każdy scenariusz bez błędu.
+   - **Niezgodne:** dane w dataLayer odbiegają od kontraktu.
+   - **Audyt niepełny:** scenariusz utknął (np. timeout), więc o jego zdarzeniach nic nie wiadomo.
 
-- **pokrycie planu:** każde z 8 zdarzeń odpaliło poprawnie choć raz,
-- **zgodność z kontraktem:** każdy push, także `gtag`, przeszedł walidację,
-- **scenariusze:** wszystkie zielone.
-
-Trzy zamiast jednego procentu, bo 87,5% wygląda dobrze nawet bez zgody analitycznej.
+Niżej są problemy z wagą i właścicielem, krytyczne pierwsze, a pod nimi trzy wskaźniki:
+pokrycie planu, zgodność z kontraktem i scenariusze.
 
 ## Bezpieczeństwo produkcji
 
