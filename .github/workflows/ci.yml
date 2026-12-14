@@ -1,4 +1,3 @@
-# ============================================================================
 # Dwa joby o różnej naturze:
 #   quality - bramka jakości (make check) + drift kontraktu względem events.ts.
 #             Nie dotyka produkcji, więc leci przy każdym pushu i PR.
@@ -67,8 +66,12 @@ jobs:
       - run: make check
 
   audit:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # Po quality, ale także czerwonym: drift kontraktu nie blokuje audytu strony.
+    needs: quality
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
+    env:
+      TRACKING_PLAN_PATH: _ext/personal-page/src/data/events.ts
     # Twarda zasada 4: nigdy dwa audyty naraz. Drugi czeka, nie anuluje pierwszego.
     concurrency:
       group: audit-production
@@ -76,6 +79,17 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+      # Raport porównuje kontrakt z planem strony. continue-on-error: wygasły token ma dać
+      # w raporcie „Nie sprawdzono”, a nie zatrzymać audyt.
+      - name: Checkout tracking plan (personal-page)
+        continue-on-error: true
+        uses: actions/checkout@v5
+        with:
+          repository: pmackowka/personal-page
+          token: ${{ secrets.PERSONAL_PAGE_TOKEN }}
+          path: _ext/personal-page
+          sparse-checkout: src/data/events.ts
+          sparse-checkout-cone-mode: false
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
