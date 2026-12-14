@@ -68,13 +68,14 @@ cd ~/Documents/dev/datalayer-contract-audit && gh workflow run CI
 - **Porażka:** mail od GitHuba, raport w summary i w artefakcie (30 dni). Trace nie jest
   wysyłany, bo zawiera adres e-mail.
 - **Sekrety:** `GTM_LOADER_GLOB` i `PERSONAL_PAGE_TOKEN` (tylko odczyt `personal-page`, ważny do
-  01.10.2027; po wygaśnięciu `quality` pada).
+  01.10.2027; po wygaśnięciu `quality` pada, a raport pokazuje „Nie sprawdzono”).
 - **Cron:** GitHub wyłącza go po 60 dniach bez aktywności w repo.
 
 ## Audyt strony
 
 Skopiuj konfigurację (`cp .env.example .env`) i wpisz `GTM_LOADER_GLOB`: wzorzec ścieżki
-first-party loadera GTM, który testy blokują. Przy błędnym wzorcu GTM się załaduje.
+first-party loadera GTM, który testy blokują. Przy błędnym wzorcu GTM się załaduje, a audyt
+przerwie się na pierwszym scenariuszu ze zgodą.
 Scenariusze są napisane pod pmdata.pl i domyślnie odwiedzają produkcję; inny adres tej samej
 strony (np. staging) podaje zmienna `PYTEST_BASE_URL`.
 
