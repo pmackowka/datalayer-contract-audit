@@ -1,5 +1,13 @@
 """Raport audytu: jeden model danych (JSON) i dwa widoki (Markdown, HTML).
 
+Przepływ:
+
+    tests/conftest.py            wyniki scenariuszy i pushe
+    ┌ → ScenarioResult           ◀ TU JESTEŚ: wejście do report.py
+    │ → AuditReport              problemy i werdykt
+    └ → write_report()           JSON, Markdown, HTML
+      → ci.yml                   artefakt i GitHub Pages
+
 Zasada: liczby liczy wyłącznie AuditReport. Widoki je tylko formatują. Gdyby szablon
 HTML sam sumował pushe, a Markdown robił to inaczej, dwa raporty z tego samego
 przebiegu mogłyby pokazać różne wyniki - klasyczny rozjazd dashboardu z modelem.
