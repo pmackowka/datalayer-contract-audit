@@ -1,4 +1,14 @@
-"""Drift kontraktu względem events.ts: parser na atrapach + jeden test na prawdziwym pliku."""
+"""Drift kontraktu względem events.ts: parser na atrapach + jeden test na prawdziwym pliku.
+
+Przepływ:
+
+    drift.py i contract.py
+    ┌ → SAMPLE i zepsute kopie   ◀ TU JESTEŚ: wejście do test_drift.py
+    │ → parser                   czyta plan albo głośno pada
+    │ → drift_problems()         wypisuje każdą różnicę
+    └ → prawdziwy events.ts      musi zgadzać się z kontraktem
+      → make check i CI          zielono albo czerwono
+"""
 
 import os
 from pathlib import Path
