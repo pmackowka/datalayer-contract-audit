@@ -41,6 +41,9 @@ w dataLayer, więc samo liczenie wystąpień nie pokaże błędu.
 
 ## Szybki start
 
+Ta część uruchamia wybrane elementy procesu lokalnie, np. na MacBooku. Cały proces, razem
+z publikacją raportu, wykonuje [GitHub Actions](#github-actions).
+
 Potrzebujesz `make` i [uv](https://docs.astral.sh/uv/).
 
 ```bash
@@ -49,6 +52,24 @@ make check   # lint, typy, testy bez wchodzenia na pmdata.pl
 ```
 
 Bez `events.ts` (prywatne repo strony) test driftu na prawdziwym pliku jest pominięty.
+
+## GitHub Actions
+
+Najważniejsza komenda projektu: sprawdza kontrakt, uruchamia robota na stronie i publikuje nowy
+raport. Wpisujesz ją u siebie, a wszystko wykonuje się w chmurze, na kodzie z gałęzi `main`.
+
+```bash
+cd ~/Documents/dev/datalayer-contract-audit && gh workflow run CI
+```
+
+- **Co noc o 3:48 i przez „Run workflow”:** `quality`, `audit` i publikacja raportu.
+- **Push do tego repo:** tylko `quality`, bo zmiana kodu to nie powód, żeby odwiedzać produkcję.
+- **Deploy strony** niczego nie uruchamia; bez czekania na noc służy komenda wyżej.
+- **Porażka:** mail od GitHuba, raport w summary i w artefakcie (30 dni). Trace nie jest
+  wysyłany, bo zawiera adres e-mail.
+- **Sekrety:** `GTM_LOADER_GLOB` i `PERSONAL_PAGE_TOKEN` (tylko odczyt `personal-page`, ważny do
+  01.10.2027; po wygaśnięciu `quality` pada).
+- **Cron:** GitHub wyłącza go po 60 dniach bez aktywności w repo.
 
 ## Audyt strony
 
@@ -65,16 +86,7 @@ make e2e-headed   # widoczne okno, pauza 500 ms
 make help         # pełna lista
 ```
 
-## GitHub Actions
-
-- **Co noc o 3:48 i przez „Run workflow”:** `quality`, `audit` i publikacja raportu.
-- **Push do tego repo:** tylko `quality`, bo zmiana kodu to nie powód, żeby odwiedzać produkcję.
-- **Deploy strony** niczego nie uruchamia; bez czekania na noc: `gh workflow run CI`.
-- **Porażka:** mail od GitHuba, raport w summary i w artefakcie (30 dni). Trace nie jest
-  wysyłany, bo zawiera adres e-mail.
-- **Sekrety:** `GTM_LOADER_GLOB` i `PERSONAL_PAGE_TOKEN` (tylko odczyt `personal-page`, ważny do
-  01.10.2027; po wygaśnięciu `quality` pada).
-- **Cron:** GitHub wyłącza go po 60 dniach bez aktywności w repo.
+Te komendy działają tylko lokalnie i nie zmieniają publicznego raportu.
 
 ## Werdykty w raporcie
 
