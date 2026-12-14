@@ -88,6 +88,16 @@ def test_overwritten_datalayer_is_detected(page: Page, datalayer: DataLayerSpy) 
         datalayer.pushes()
 
 
+def test_unserialisable_push_carries_reason(page: Page, datalayer: DataLayerSpy) -> None:
+    serve(page, "<script>const e = {event: 'chat_open'}; e.self = e; dataLayer.push(e);</script>")
+    assert datalayer.pushes()[-1].payload.startswith("[unserializable] TypeError")
+
+
+def test_reading_before_goto_is_detected(datalayer: DataLayerSpy) -> None:
+    with pytest.raises(HookLostError, match="about:blank"):
+        datalayer.pushes()
+
+
 def test_gtm_loader_is_blocked(page: Page, network_guard: NetworkGuard) -> None:
     serve(page)
     assert network_guard.blocked == ["https://capture.test/gtm-loader/loader.js"]
@@ -99,6 +109,7 @@ LINKS = """
 <a id="same-tab" href="https://www.linkedin.com/in/x">LinkedIn</a>
 <a id="new-tab" href="https://www.linkedin.com/in/x" target="_blank">LinkedIn</a>
 <a id="mailto" href="mailto:x@example.com" target="_blank">mailto</a>
+<a id="github" href="https://github.com/x">GitHub</a>
 <script>
   document.addEventListener('click', (e) => {
     if (e.target.closest('a')) dataLayer.push({event: 'chat_open'});
@@ -107,24 +118,28 @@ LINKS = """
 """
 
 
-@pytest.mark.parametrize("link", ["same-tab", "mailto"])
+@pytest.mark.parametrize("link", ["same-tab", "new-tab", "mailto", "github"])
 def test_outbound_click_keeps_page_and_push(page: Page, datalayer: DataLayerSpy, link: str) -> None:
     # Listener strony na document odpala push, a nasz na window (później w fazie
     # bubbling) anuluje nawigację. Strona zostaje, podsłuch żyje, push jest w logu.
     serve(page, LINKS)
     page.click(f"#{link}")
     assert page.url == URL
+    assert len(page.context.pages) == 1
     assert datalayer.pushes()[-1].payload == {"event": "chat_open"}
 
 
-def test_new_tab_linkedin_is_aborted(page: Page, network_guard: NetworkGuard) -> None:
+@pytest.mark.parametrize(
+    "url", ["https://www.linkedin.com/in/x", "https://github.com/x"], ids=["linkedin", "github"]
+)
+def test_new_tab_navigation_is_aborted(page: Page, network_guard: NetworkGuard, url: str) -> None:
     # Druga linia obrony: target=_blank. preventDefault też to łapie, ale gdyby link
     # otworzono inaczej (window.open), route na kontekście aborta żądanie popupu.
     serve(page, LINKS)
     with page.context.expect_page() as popup_info:
-        page.evaluate("window.open('https://www.linkedin.com/in/x')")
+        page.evaluate("url => window.open(url)", url)
     popup_info.value.wait_for_load_state()
-    assert network_guard.blocked[-1] == "https://www.linkedin.com/in/x"
+    assert network_guard.blocked[-1] == url
 
 
 def test_twin_api_is_blocked(page: Page, network_guard: NetworkGuard) -> None:
