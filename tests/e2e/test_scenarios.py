@@ -7,7 +7,8 @@ Wzorzec każdego scenariusza:
 4. asercja na pushach PO akcji (sekwencja etykiet) + walidacja wszystkich kontraktem.
 
 Czekanie nie jest potrzebne: listenery strony są synchroniczne, a click() wraca po
-dispatchu zdarzenia, więc push jest w logu, zanim click() zwróci sterowanie.
+dispatchu zdarzenia, więc push jest w logu, zanim click() zwróci sterowanie. Wyjątek: żądanie
+loadera GTM dochodzi do osłony asynchronicznie (assert_gtm_blocked).
 """
 
 from collections.abc import Callable
@@ -40,16 +41,36 @@ def open_home(page: Page) -> None:
     page.goto("/", wait_until="load")
 
 
+@pytest.fixture
+def assert_gtm_blocked(
+    request: pytest.FixtureRequest, page: Page, network_guard: NetworkGuard
+) -> Callable[[], None]:
+    def check() -> None:
+        for _ in range(50):
+            if any(r.category == "loader GTM" for r in network_guard.requests):
+                return
+            page.wait_for_timeout(100)
+        message = "osłona nie zatrzymała loadera GTM - sprawdź GTM_LOADER_GLOB"
+        # Przerywa całą sesję: każdy następny scenariusz ze zgodą wysłałby hity do GA4.
+        request.session.shouldfail = message
+        pytest.fail(message)
+
+    return check
+
+
 # --- zgody --------------------------------------------------------------------
 
 
-def test_no_gtm_before_consent(page: Page, datalayer: DataLayerSpy) -> None:
+def test_no_gtm_before_consent(
+    page: Page, datalayer: DataLayerSpy, network_guard: NetworkGuard
+) -> None:
     """Wczytanie strony bez decyzji: consent default, GTM nie startuje."""
     open_home(page)
     pushes = datalayer.pushes()
     # Loader GTM zapisuje dane w localStorage, a to wymaga zgody (art. 399 PKE) - przed
     # decyzją w dataLayer nie może być gtm.js.
     assert kinds(pushes) == ["gtag:consent:default", "gtag:set:ads_data_redaction"]
+    assert not [r for r in network_guard.requests if r.category == "loader GTM"]
     assert_contract(pushes)
 
 
@@ -67,6 +88,7 @@ def test_banner_decision(
     button: str,
     expected: list[str],
     analytics: str,
+    assert_gtm_blocked: Callable[[], None],
 ) -> None:
     """Decyzja w banerze zgód."""
     open_home(page)
@@ -74,6 +96,8 @@ def test_banner_decision(
     before = len(datalayer.pushes())
 
     page.click(button)
+    if "gtm.js" in expected:
+        assert_gtm_blocked()
 
     pushes = datalayer.pushes()
     after = pushes[before:]
@@ -84,7 +108,9 @@ def test_banner_decision(
     assert_contract(pushes)
 
 
-def test_custom_settings_analytics_only(page: Page, datalayer: DataLayerSpy) -> None:
+def test_custom_settings_analytics_only(
+    page: Page, datalayer: DataLayerSpy, assert_gtm_blocked: Callable[[], None]
+) -> None:
     """Ustawienia własne: włączona analityka."""
     open_home(page)
     before = len(datalayer.pushes())
@@ -92,6 +118,7 @@ def test_custom_settings_analytics_only(page: Page, datalayer: DataLayerSpy) -> 
     page.click(CUSTOMIZE)
     page.click(f"{BANNER} .switch[data-toggle=analytics]")
     page.click(SAVE)
+    assert_gtm_blocked()
 
     pushes = datalayer.pushes()
     after = pushes[before:]
@@ -106,11 +133,15 @@ def test_custom_settings_analytics_only(page: Page, datalayer: DataLayerSpy) -> 
 
 
 def test_returning_user_replays_consent_before_gtm(
-    page: Page, datalayer: DataLayerSpy, returning_user: Callable[..., None]
+    page: Page,
+    datalayer: DataLayerSpy,
+    returning_user: Callable[..., None],
+    assert_gtm_blocked: Callable[[], None],
 ) -> None:
     """Powracający użytkownik: zgody odtworzone przed GTM."""
     returning_user(analytics=True)
     open_home(page)
+    assert_gtm_blocked()
 
     pushes = datalayer.pushes()
     assert kinds(pushes) == [
