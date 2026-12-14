@@ -96,6 +96,12 @@ def test_overwritten_datalayer_is_detected(page: Page, datalayer: DataLayerSpy) 
         datalayer.pushes()
 
 
+def test_non_finite_numbers_are_marked_not_nulled(page: Page, datalayer: DataLayerSpy) -> None:
+    # JSON.stringify zamienia NaN na null, a null przechodzi w polach opcjonalnych.
+    serve(page, "<script>dataLayer.push({event: 'x', tax: NaN, shipping: Infinity});</script>")
+    assert datalayer.pushes()[-1].payload == {"event": "x", "tax": "[nan]", "shipping": "[nan]"}
+
+
 def test_unserialisable_push_carries_reason(page: Page, datalayer: DataLayerSpy) -> None:
     serve(page, "<script>const e = {event: 'chat_open'}; e.self = e; dataLayer.push(e);</script>")
     assert datalayer.pushes()[-1].payload.startswith("[unserializable] TypeError")

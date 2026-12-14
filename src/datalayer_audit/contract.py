@@ -44,10 +44,10 @@ from pydantic import (
 # Stan zgody w Consent Mode v2 - Google akceptuje dokładnie te dwie wartości.
 ConsentState = Literal["granted", "denied"]
 
-# Znaczniki z capture.js: JSON nie przenosi funkcji ani undefined, więc podsłuch podmienia
+# Znaczniki z capture.js: JSON nie przenosi funkcji, undefined ani NaN, więc podsłuch podmienia
 # je na te napisy. Pola Literal odrzucają je same, ale w zwykłym `str` wyglądałyby
 # na poprawny tekst - `outbound_url: undefined` przeszedłby jako "[undefined]".
-CAPTURE_MARKERS = frozenset({"[function]", "[undefined]"})
+CAPTURE_MARKERS = frozenset({"[function]", "[undefined]", "[nan]"})
 
 
 def _not_capture_marker(value: str) -> str:

@@ -21,13 +21,14 @@
 
   // Snapshot w momencie pusha, a nie referencja: strona może później zmutować obiekt
   // i wtedy audyt widziałby stan z chwili odczytu, nie z chwili wysłania.
-  // Funkcji i undefined JSON nie przenosi - zamieniamy je na znaczniki, żeby kontrakt
+  // Funkcji, undefined, NaN i Infinity JSON nie przenosi - zamieniamy je na znaczniki, żeby kontrakt
   // je zobaczył (np. eventCallback dostanie extra_forbidden), zamiast cicho zgubić.
   const snapshot = (v) =>
     JSON.parse(
       JSON.stringify(isArguments(v) ? Array.from(v) : v, (_key, x) => {
         if (typeof x === 'function') return '[function]';
         if (x === undefined) return '[undefined]';
+        if (typeof x === 'number' && !Number.isFinite(x)) return '[nan]';
         return x;
       }),
     );
