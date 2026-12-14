@@ -12,7 +12,7 @@ INIT_SCRIPT = files("datalayer_audit").joinpath("capture.js").read_text(encoding
 
 
 class HookLostError(RuntimeError):
-    """Strona podmieniła window.dataLayer - pushe po podmianie nie zostały przechwycone."""
+    """Podsłuch nie działa: strona podmieniła window.dataLayer albo nie było jeszcze goto()."""
 
 
 @dataclass(frozen=True)
@@ -34,10 +34,11 @@ class DataLayerSpy:
         page.add_init_script(INIT_SCRIPT)
 
     def pushes(self) -> list[CapturedPush]:
-        state = self._page.evaluate("window.__dataLayerAudit.read()")
-        if not state["hooked"]:
+        state = self._page.evaluate("window.__dataLayerAudit?.read()")
+        if not state or not state["hooked"]:
             raise HookLostError(
-                "window.dataLayer.push nie jest już podsłuchem - strona nadpisała dataLayer"
+                f"podsłuch dataLayer nie działa na {self._page.url}: pushes() przed goto() "
+                "albo strona nadpisała window.dataLayer"
             )
         return [
             CapturedPush(index=i, t_ms=entry["t"], payload=entry["payload"])
