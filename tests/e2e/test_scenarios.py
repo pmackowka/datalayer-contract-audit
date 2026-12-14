@@ -1,4 +1,4 @@
-"""Scenariusze E2E na produkcyjnym https://pmdata.pl/ (GTM zablokowany przez osłonę).
+"""Scenariusze E2E na żywej stronie, domyślnie https://pmdata.pl/ (GTM zablokowany przez osłonę).
 
 Wzorzec każdego scenariusza:
 1. wejście na stronę (podsłuch i osłona są już zainstalowane przez fixture'y),
@@ -18,6 +18,7 @@ from playwright.sync_api import Page, expect
 
 from datalayer_audit.capture import DataLayerSpy
 from datalayer_audit.checks import assert_contract, kinds
+from datalayer_audit.contract import SITE_ORIGIN
 from datalayer_audit.guard import NetworkGuard
 
 pytestmark = pytest.mark.e2e
@@ -33,7 +34,7 @@ SETTINGS_ACCEPT = f"{BANNER} [data-view=settings] [data-action=accept]"
 LINKEDIN_URL = "https://www.linkedin.com/in/pmackowka/"
 GITHUB_URL = "https://github.com/pmackowka"
 # click_page_url strony głównej: origin + pathname (clickPageUrl() w events.ts).
-HOME_URL = "https://pmdata.pl/"
+HOME_URL = f"{SITE_ORIGIN}/"
 
 
 def open_home(page: Page) -> None:
@@ -219,7 +220,7 @@ def test_email_reveal_then_click(
         {"event": "email_reveal", "click_page_url": HOME_URL},
         {"event": "email_click", "click_page_url": HOME_URL},
     ]
-    assert page.url.startswith("https://pmdata.pl/"), "kliknięcie mailto: opuściło stronę"
+    assert page.url.startswith(HOME_URL), "kliknięcie mailto: opuściło stronę"
     # target=_blank anulowany przez osłonę - żadna nowa karta nie powstała.
     assert len(page.context.pages) == 1
     assert_contract(pushes)

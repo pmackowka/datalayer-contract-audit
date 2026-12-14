@@ -25,6 +25,7 @@ z tą etykietą. Zysk: przy błędzie dostajesz jeden konkretny komunikat zamias
 porażek ze wszystkich 12 wariantów unii.
 """
 
+import os
 from collections.abc import Callable
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
@@ -79,8 +80,9 @@ def _https_on(domain: str) -> Callable[[str], str]:
 LinkedinUrl = Annotated[PushText, AfterValidator(_https_on("linkedin.com"))]
 GithubUrl = Annotated[PushText, AfterValidator(_https_on("github.com"))]
 
-# Strona, z której audytujemy i z której przychodzi click_page_url.
-SITE_ORIGIN = "https://pmdata.pl"
+# Strona, z której audytujemy i z której przychodzi click_page_url. PYTEST_BASE_URL (np. staging)
+# czyta też pytest-base-url; pusta wartość = produkcja.
+SITE_ORIGIN = (os.environ.get("PYTEST_BASE_URL") or "https://pmdata.pl").rstrip("/")
 
 
 def _page_without_query(value: str) -> str:
