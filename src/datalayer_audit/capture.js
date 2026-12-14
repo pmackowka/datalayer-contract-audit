@@ -30,7 +30,7 @@
       try {
         log.push({ t: performance.now(), payload: snapshot(item) });
       } catch (e) {
-        log.push({ t: performance.now(), payload: '[unserializable]', error: String(e) });
+        log.push({ t: performance.now(), payload: `[unserializable] ${e}` });
       }
     }
     // Oryginalny push dalej działa - strona nie widzi różnicy.
