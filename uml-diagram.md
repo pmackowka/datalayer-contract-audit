@@ -5,25 +5,39 @@ Proces w GitHub Actions: [README](README.md).
 ## Dwa etapy weryfikacji
 
 ```mermaid
+---
+config:
+  themeVariables:
+    fontSize: 12px
+  flowchart:
+    nodeSpacing: 20
+    rankSpacing: 25
+    padding: 6
+---
 flowchart TD
-    M1(["$ make check"]):::tool
-    M2(["$ make e2e"]):::tool
+    M1(["$ make check<br/>sprawdza kod, bez strony"]):::tool
+    M2(["$ make e2e<br/>sprawdza stronę"]):::tool
+    M3(["$ make audit<br/>oba etapy i raport"]):::tool
 
     subgraph E1["ETAP 1: dokumentacja ↔ kontrakt"]
-        EV["events.ts<br/>repo personal-page"]:::site --> DR["drift.py<br/>nazwy i parametry"]:::own
-        DR --> CMP["test_drift.py<br/>zielony albo czerwony"]:::own
+        EV["events.ts<br/>repo personal-page"]:::site --> DR["drift.py<br/>porównuje nazwy i parametry"]:::own
+        DR --> CMP["test_drift.py<br/>oblewa build przy różnicy"]:::own
     end
 
-    C["contract.py<br/>łącznik obu etapów"]:::own
+    C["contract.py<br/>wzorzec dla obu etapów"]:::own
 
     subgraph E2["ETAP 2: kontrakt ↔ strona"]
-        SC["test_scenarios.py<br/>robot klika"]:::own --> S["pmdata.pl<br/>dataLayer.push"]:::site
-        S --> CAP["capture.js + capture.py<br/>zapisują każdy push"]:::own
-        CAP --> AS["asercje<br/>zielony albo czerwony"]:::own
+        SC["test_scenarios.py<br/>klika po stronie"]:::own --> S["pmdata.pl wysyła push<br/>guard.py blokuje GTM"]:::site
+        S --> CAP["capture.py + capture.js<br/>zapisują każdy push"]:::own
+        CAP --> AS["checks.py<br/>sprawdza pushe kontraktem"]:::own
     end
 
     M1 --> E1
     M2 --> E2
+    M3 --> E1
+    M3 --> E2
+    DR -->|make audit| REP["report.py<br/>zapisuje oba wyniki w raporcie"]:::own
+    AS -->|make audit| REP
     C -->|wzorzec do porównania| CMP
     C -->|pola, typy, wartości| AS
 
@@ -38,9 +52,17 @@ Push do repo strony nie uruchamia tego CI: zmianę w `events.ts` wyłapie najbli
 
 ## Scenariusz audytu krok po kroku
 
-Przykład: użytkownik akceptuje zgody i klika po stronie.
+Przykład: `test_banner_decision`, czyli akceptacja wszystkich zgód w banerze.
 
 Druga linia przy strzałce: [plik · narzędzie], które wykonują ten krok.
+
+| Komenda | Co uruchamia | Wchodzi na pmdata.pl | Co dostajesz |
+|---|---|---|---|
+| `make check` | lint, typy i testy kodu, w tym porównanie z `events.ts` | nie | wynik w terminalu |
+| `make e2e` | 13 scenariuszy | tak | wynik w terminalu |
+| `make audit` | te same 13 scenariuszy i porównanie z `events.ts` | tak | raport JSON, MD i HTML w `reports/` |
+
+`make check` sprawdza kod, `make e2e` stronę, a `make audit` stronę i dokumentację z zapisem raportu.
 
 ```mermaid
 sequenceDiagram
@@ -64,31 +86,30 @@ sequenceDiagram
         participant P as pydantic<br/>sprawdza push
     end
 
+    Note over PT,E: make check pomija ten scenariusz
     alt make e2e
-        PT->>E: scenariusze, pushe w terminalu, bez raportu<br/>[Makefile · make]
+        PT->>E: scenariusze, wynik testów w terminalu, bez raportu<br/>[Makefile · make]
     else make audit
         PT->>E: te same scenariusze, wyniki do raportu<br/>[Makefile · make]
     end
     E->>SRC: włącz blokadę GTM i podsłuch<br/>[tests/conftest.py · pytest fixtures]
     E->>PW: otwórz stronę<br/>[test_scenarios.py · Playwright]
     PW->>S: wczytuje pmdata.pl<br/>[Chromium · Playwright]
-    E->>PW: zaakceptuj zgody i klikaj<br/>[test_scenarios.py · Playwright]
-    PW->>S: kliknięcia<br/>[Chromium · Playwright]
+    E->>PW: kliknij „akceptuj” w banerze<br/>[test_scenarios.py · Playwright]
+    PW->>S: kliknięcie<br/>[Chromium · Playwright]
     S->>SRC: dataLayer.push, podsłuch robi kopię<br/>[capture.js, capture.py · Playwright]
     rect rgba(244,67,54,0.25)
         SRC-->>S: STOP: blokuje GTM, zero ruchu do GA4<br/>[guard.py · Playwright]
     end
-    E->>SRC: czy kolejność i kontrakt się zgadzają?<br/>[test_scenarios.py · pytest]
+    E->>SRC: GTM zablokowany, kolejność i kontrakt zgodne?<br/>[test_scenarios.py · pytest]
     SRC->>P: każdy push<br/>[checks.py, contract.py · pydantic]
     P-->>SRC: zgodny albo błąd<br/>[contract.py · pydantic]
     SRC-->>E: wynik<br/>[checks.py · assert]
-    E-->>PT: scenariusz przeszedł albo nie<br/>[test_scenarios.py · pytest]
-    PT->>SRC: tylko make audit: raport JSON, MD, HTML<br/>[tests/conftest.py, report.py · Jinja2]
+    E-->>PT: przeszedł, niezgodny albo utknął<br/>[tests/conftest.py, report.py · pytest]
+    PT->>SRC: tylko make audit: porównaj z events.ts, zapisz JSON, MD, HTML<br/>[drift.py, report.py · Jinja2]
 ```
 
 Kolory: 🟦 biblioteka, 🟩 własny kod, 🟥 produkcja i zablokowany ruch.
-
-**Różnica:** `make e2e` służy do sprawdzania na bieżąco i pokazuje pushe w terminalu, a `make audit` uruchamia te same scenariusze i dodatkowo zapisuje raport w `reports/`.
 
 | Element | Co to jest (w dbt) | Co robi na diagramie | Jego kroki |
 |---|---|---|---|
@@ -97,3 +118,18 @@ Kolory: 🟦 biblioteka, 🟩 własny kod, 🟥 produkcja i zablokowany ruch.
 | 🟦 **Playwright** | biblioteka i przeglądarka | Wykonuje polecenia na żywej stronie. | 5, 7 |
 | 🟩 `src/datalayer_audit/` | własny kod (`models/` i `macros/`) | Blokuje GTM, przechwytuje pushe, porównuje je z planem, pisze raport. | 9, 11, 13 |
 | 🟦 **pydantic** | biblioteka (model contracts i data tests) | Sprawdza, czy push wygląda poprawnie. | 12 |
+
+## Do czego służą pliki Pythona
+
+| Plik | Do czego służy |
+|---|---|
+| `tests/e2e/test_scenarios.py` | Klika po stronie i sprawdza, jakie pushe przyszły. |
+| `tests/e2e/conftest.py` | Daje scenariuszom ścieżkę loadera GTM i zapisane zgody. |
+| `tests/conftest.py` | Włącza blokady i podsłuch, a po teście zbiera dane do raportu. |
+| `src/datalayer_audit/guard.py` | Blokuje GTM, domeny Google, LinkedIn, GitHuba i czat. |
+| `src/datalayer_audit/capture.py` | Razem z `capture.js` zapisuje każdy push i oddaje go testowi. |
+| `src/datalayer_audit/contract.py` | Wzorzec: dozwolone zdarzenia, pola, typy i wartości. |
+| `src/datalayer_audit/checks.py` | Sprawdza listę pushy kontraktem i pokazuje wszystkie błędy naraz. |
+| `src/datalayer_audit/drift.py` | Czyta `events.ts` i porównuje nazwy i parametry z kontraktem. |
+| `src/datalayer_audit/report.py` | Liczy problemy i werdykt, zapisuje raport. |
+| `tests/test_drift.py` | Testuje parser i oblewa build, gdy kontrakt różni się od `events.ts`. |
