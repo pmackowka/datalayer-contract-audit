@@ -1,4 +1,13 @@
-"""Sprawdzenia na liście przechwyconych pushy - dla scenariuszy E2E i testów podsłuchu."""
+"""Sprawdzenia na liście przechwyconych pushy - dla scenariuszy E2E i testów podsłuchu.
+
+Przepływ:
+
+    testy w przeglądarce        podają listę pushy
+    ┌ → assert_contract()       ◀ TU JESTEŚ: wejście do checks.py
+    │ → contract_errors()       validate_push() dla każdego pusha
+    └ → lista błędów            wszystkie naraz, nie tylko pierwszy
+      → pytest                  test zielony albo czerwony
+"""
 
 from collections.abc import Sequence
 
