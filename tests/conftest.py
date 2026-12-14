@@ -21,6 +21,7 @@ import pytest
 from playwright.sync_api import BrowserContext, Page
 
 from datalayer_audit.capture import CapturedPush, DataLayerSpy
+from datalayer_audit.drift import plan_in_sync, tracking_plan_path
 from datalayer_audit.guard import NetworkGuard
 from datalayer_audit.report import AuditReport, ScenarioResult, push_records, write_report
 
@@ -143,6 +144,7 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
         generated_at=datetime.now(UTC),
         base_url=str(session.config.getoption("base_url")),
         scenarios=scenarios,
+        plan_in_sync=plan_in_sync(tracking_plan_path()),
     )
     paths = write_report(report, Path(out_dir))
     reporter = session.config.pluginmanager.get_plugin("terminalreporter")

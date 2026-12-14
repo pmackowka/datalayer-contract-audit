@@ -21,13 +21,12 @@ from datalayer_audit.drift import (
     drift_problems,
     load_tracking_plan,
     parse_tracking_plan,
+    plan_in_sync,
+    tracking_plan_path,
 )
 
 # Domyślnie repo strony leży obok tego repo; CI podaje ścieżkę do własnego checkoutu.
-PLAN_PATH = Path(
-    os.environ.get("TRACKING_PLAN_PATH")
-    or Path(__file__).parents[2] / "personal-page/src/data/events.ts"
-).resolve()
+PLAN_PATH = tracking_plan_path()
 
 # Wycinek o układzie identycznym z events.ts: komentarze sekcji, opis z cudzysłowami
 # i dwukropkami, params na głębszym wcięciu.
@@ -122,6 +121,15 @@ def test_drift_lists_every_difference() -> None:
     assert any("'form_submit' jest w planie" in p for p in problems)
     assert any("'chat_open' jest w kontrakcie" in p for p in problems)
     assert any(p.startswith("parametry 'linkedin_click'") for p in problems)
+
+
+def test_plan_in_sync_answers_yes_no_or_unknown(tmp_path: Path) -> None:
+    plan = tmp_path / "events.ts"
+    assert plan_in_sync(plan) is None
+    plan.write_text(SAMPLE, encoding="utf-8")
+    assert plan_in_sync(plan) is False
+    plan.write_text("export const OTHER = {};", encoding="utf-8")
+    assert plan_in_sync(plan) is False
 
 
 def test_contract_matches_site_tracking_plan() -> None:

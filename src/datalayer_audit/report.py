@@ -33,6 +33,9 @@ EVENT_LABELS: dict[str, str] = {
 assert set(EVENT_LABELS) == TRACKING_PLAN_EVENTS, "etykiety rozjechały się z planem"
 
 
+SYNC_LABELS = {True: "tak", False: "nie", None: "nie sprawdzono"}
+
+
 class PushRecord(BaseModel):
     index: int
     t_ms: float
@@ -115,6 +118,11 @@ class AuditReport(BaseModel):
     generated_at: datetime
     base_url: str
     scenarios: list[ScenarioResult]
+    plan_in_sync: bool | None = None
+
+    @property
+    def plan_sync_label(self) -> str:
+        return SYNC_LABELS[self.plan_in_sync]
 
     @property
     def generated_at_label(self) -> str:
@@ -201,6 +209,7 @@ TEXT: dict[str, str] = {
     "title": "Audyt dataLayer",
     "verdict_ok": "Zgodny z planem",
     "verdict_bad": "Niezgodny z planem",
+    "plan_sync": "Kontrakt zgodny z events.ts",
     "metrics": "Wskaźniki",
     "events": "Zdarzenia z planu",
     "scenarios": "Scenariusze",

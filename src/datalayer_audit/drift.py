@@ -17,6 +17,7 @@ Alternatywa - uruchomienie Node i import modułu - dałaby pewny wynik, ale dok�
 drugi runtime do CI tylko po to, żeby przeczytać osiem stringów.
 """
 
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -115,3 +116,19 @@ def drift_problems(plan: TrackingPlan) -> list[str]:
 
 def load_tracking_plan(path: Path) -> TrackingPlan:
     return parse_tracking_plan(path.read_text(encoding="utf-8"))
+
+
+def tracking_plan_path() -> Path:
+    """TRACKING_PLAN_PATH (CI) albo repo strony leżące obok tego repo."""
+    default = Path(__file__).parents[3] / "personal-page/src/data/events.ts"
+    return Path(os.environ.get("TRACKING_PLAN_PATH") or default).resolve()
+
+
+def plan_in_sync(path: Path) -> bool | None:
+    """None = nie ma czego porównać. Plan, którego parser nie umie przeczytać, to False."""
+    if not path.is_file():
+        return None
+    try:
+        return not drift_problems(load_tracking_plan(path))
+    except TrackingPlanParseError:
+        return False

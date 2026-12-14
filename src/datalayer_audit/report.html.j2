@@ -68,7 +68,8 @@
   <h1>{{ t.title }}</h1>
   <p class="meta">
     {{ r.base_url }} · {{ r.generated_at_label }} ·
-    <span class="verdict {{ 'ok' if r.passed else 'bad' }}">{{ t.verdict_ok if r.passed else t.verdict_bad }}</span>
+    <span class="verdict {{ 'ok' if r.passed else 'bad' }}">{{ t.verdict_ok if r.passed else t.verdict_bad }}</span> ·
+    {{ t.plan_sync }}: {{ r.plan_sync_label }}
   </p>
 
   <h2>{{ t.metrics }}</h2>
