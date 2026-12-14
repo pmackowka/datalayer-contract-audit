@@ -74,7 +74,7 @@ Punkty 1, 2, 3, 4 i 6 są zrobione; numery zostają. Kontrakt e-commerce (`valid
    pushe we własnych testach.
 
 Odrzucone na teraz: historia w BigQuery i dashboard (wróci przy wielu zespołach i przebiegach),
-alerty Slack (mail wystarcza), równoległe workery (zasada 4), Airflow, hity sieciowe,
+alerty Slack (mail wystarcza), równoległe workery (zasada 4), hity sieciowe,
 samonaprawiające się lokatory.
 
 ## Konwencje
