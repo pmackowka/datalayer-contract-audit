@@ -1,4 +1,4 @@
-"""Raport bez przeglądarki: liczenie wskaźników, statusy zdarzeń i bezpieczeństwo HTML."""
+"""Raport bez przeglądarki: liczenie wskaźników, statusy zdarzeń i bezpieczeństwo widoków."""
 
 import json
 from datetime import UTC, datetime
@@ -8,10 +8,12 @@ from typing import Any
 import pytest
 
 from datalayer_audit.capture import CapturedPush
+from datalayer_audit.checks import assert_contract
 from datalayer_audit.report import (
     TEXT,
     AuditReport,
     Metric,
+    Outcome,
     ScenarioResult,
     classify_failure,
     push_records,
@@ -29,12 +31,12 @@ def click(event: str, **params: str) -> dict[str, str]:
     return {"event": event, "click_page_url": PAGE, **params}
 
 
-def scenario(title: str, payloads: list[Any], outcome: str = "passed") -> ScenarioResult:
+def scenario(title: str, payloads: list[Any], outcome: Outcome = "passed") -> ScenarioResult:
     pushes = [CapturedPush(index=i, t_ms=float(i), payload=p) for i, p in enumerate(payloads)]
     return ScenarioResult(
         node_id=f"tests/e2e/test_x.py::{title}",
         title=title,
-        outcome=outcome,  # type: ignore[arg-type]
+        outcome=outcome,
         failure=None if outcome == "passed" else "AssertionError: boom",
         duration_s=1.0,
         pushes=push_records(pushes),
@@ -211,3 +213,27 @@ def test_green_scenario_with_invalid_push_is_still_a_problem() -> None:
     md = render_markdown(r)
     assert md.count("Extra inputs are not permitted") == 2
     assert "<details open>" in md
+    for view in (md, render_html(r)):
+        header = view.split("<summary>")[1].split("</summary>")[0]
+        assert "błąd kontraktu" in header
+        assert "zielony" not in header
+
+
+def test_markdown_survives_hostile_data_from_the_page() -> None:
+    # Adres trafia do komunikatu błędu dosłownie, a push do fragmentu kodu w backtickach.
+    evil = {"event": "chat_open", "click_page_url": "https://x.example/`<img src=x>![a](b)"}
+    broken = scenario("menu", [], "failed").model_copy(update={"failure": "```\n# nagłówek"})
+    md = render_markdown(report(scenario("xss", [evil]), broken))
+    problems = md.split("## Wskaźniki")[0]
+    push_error = md.split("<br>❌")[1].split("\n")[0]
+    for text in (problems, push_error):
+        assert "&lt;img" in text
+        assert "<img" not in text
+        assert "![" not in text
+    assert "\\u0060" in md
+    assert "~~~~~~text\n```\n# nagłówek\n~~~~~~" in md
+
+
+def test_contract_check_refuses_an_empty_log() -> None:
+    with pytest.raises(AssertionError, match="brak pushy"):
+        assert_contract([])
