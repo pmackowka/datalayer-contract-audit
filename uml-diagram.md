@@ -14,7 +14,7 @@ config:
     rankSpacing: 25
     padding: 6
 ---
-flowchart TD
+flowchart LR
     M1(["$ make check<br/>sprawdza kod, bez strony"]):::tool
     M2(["$ make e2e<br/>sprawdza stronę"]):::tool
     M3(["$ make audit<br/>oba etapy i raport"]):::tool
