@@ -1,5 +1,13 @@
 """Mechanika podsłuchu na stronie-atrapie - bez sieci, więc wchodzi do `make check`.
 
+Przepływ:
+
+    strona-atrapa z tego pliku (page.route, domena .test)
+    ┌ → serve() i kliknięcia      ◀ TU JESTEŚ: wejście do test_capture.py
+    │ → capture.js, guard.py      podsłuch i blokady działają naprawdę
+    └ → assert                    co zapisano i co zablokowano
+      → make check i CI           bez ruchu na pmdata.pl
+
 Atrapa jest serwowana przez page.route().fulfill(): Playwright odpowiada na żądanie
 sam, zanim cokolwiek wyjdzie do sieci. Domena `.test` jest zarezerwowana (RFC 2606),
 więc nawet przy błędzie routingu nie trafimy w cudzy serwer.
