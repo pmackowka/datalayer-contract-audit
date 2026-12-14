@@ -1,5 +1,13 @@
 """Drift: porównanie kontraktu z tracking planem strony (`src/data/events.ts`).
 
+Przepływ:
+
+    events.ts strony             tracking plan
+    ┌ → parse_tracking_plan()    ◀ TU JESTEŚ: wejście do drift.py
+    │ → TrackingPlan             nazwy zdarzeń i ich parametry
+    └ → drift_problems()         różnice względem contract.py
+      → test_drift.py            czerwony build przy różnicy
+
 events.ts to TypeScript, a nie JSON, więc czytamy go regexami. To kruche z założenia -
 dlatego parser sprawdza sam siebie: każda linia EVENTS i params musi być znanym wpisem,
 a nazwy z EVENTS muszą się zgadzać z kluczami EVENT_CATALOG. Czego nie umie przeczytać,
