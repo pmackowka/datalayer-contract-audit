@@ -1,5 +1,9 @@
 # CLAUDE.md
 
+> **Status: WSTRZYMANY od 2026-12-25. To pauza, nie zamknięcie.** Wyłączone są: workflow CI,
+> alerty Dependabota i zakładka Issues. To stan zamierzony: niczego nie naprawiaj, nie aktualizuj
+> i nie włączaj bez prośby właściciela. Powrót: sekcja „Przywrócenie”.
+
 ## Czym jest ten projekt
 
 Automatyczny audyt zdarzeń dataLayer pod GA4 na produkcyjnej stronie https://pmdata.pl/.
@@ -37,9 +41,28 @@ make help       # pełna lista celów
 
 Pojedynczy test: `uv run pytest tests/test_smoke.py::test_package_is_importable -x`.
 
+## Przywrócenie
+
+Kolejność ma znaczenie: cron rusza razem z workflow, więc workflow włącza się na końcu.
+
+1. `make setup && make check` → testy zielone. Test driftu porównuje kontrakt z `events.ts`
+   z `../personal-page`; bez tego repo jest pomijany.
+2. `make e2e` → 13 passed (wymaga `GTM_LOADER_GLOB` w `.env`). Porażka zwykle znaczy, że strona
+   zmieniła się w czasie pauzy: popraw kontrakt i scenariusze, zacommituj, workflow nadal wyłączony.
+3. Token `PERSONAL_PAGE_TOKEN` wygasa 01.10.2027. Po tej dacie nowy tworzy właściciel: GitHub →
+   Settings → Developer settings → Fine-grained tokens, dostęp tylko do `personal-page`,
+   Contents: Read-only. Potem `gh secret set PERSONAL_PAGE_TOKEN -R pmackowka/datalayer-contract-audit`.
+   Sekret `GTM_LOADER_GLOB` nie wygasa; zmień go tylko, gdy strona zmieni ścieżkę loadera.
+4. `gh api -X PUT repos/pmackowka/datalayer-contract-audit/vulnerability-alerts` i
+   `gh repo edit pmackowka/datalayer-contract-audit --enable-issues` → alerty i Issues włączone.
+5. `gh workflow enable CI -R pmackowka/datalayer-contract-audit`, od razu potem
+   `gh workflow run CI -R pmackowka/datalayer-contract-audit` → `gh run list` pokazuje zielone
+   `quality`, `audit` i `pages`. Czerwony przebieg: `gh workflow disable CI`, popraw, powtórz.
+6. Cofnij w README, `uml-diagram.md` i tutaj zdania o wstrzymaniu; odznakę CI przywróć z historii gita.
+
 ## Stan i decyzje
 
-- Projekt gotowy (13 scenariuszy, CI zielone). Zmiany nadal małymi krokami, commit dopiero po „ok” albo „dalej” właściciela.
+- Projekt gotowy (13 scenariuszy, CI zielone w chwili wstrzymania). Zmiany nadal małymi krokami, commit dopiero po „ok” albo „dalej” właściciela.
 - Kontrakt: `contract.py` (`validate_push`); podsłuch: `capture.js` + `capture.py`; osłona: `guard.py`.
 - Fixture `context` w `tests/conftest.py` zawsze instaluje osłonę; `datalayer` daje `DataLayerSpy`.
 - Nawigacje wychodzące anulowane przez `preventDefault` na window — sam abort route niszczy dokument.
