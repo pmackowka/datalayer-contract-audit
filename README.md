@@ -1,10 +1,11 @@
 # datalayer-contract-audit
 
-[![CI](https://github.com/pmackowka/datalayer-contract-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/pmackowka/datalayer-contract-audit/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/pmackowka/datalayer-contract-audit)](LICENSE)
+[![License: MIT](https://img.shields.io/github/license/pmackowka/datalayer-contract-audit)](LICENSE)
 
 Automatyczny audyt zdarzeń dataLayer pod GA4 na https://pmdata.pl/. Playwright przechodzi
 ścieżki użytkownika z zablokowanym GTM, a pydantic waliduje każdy push względem kontraktu.
-13 scenariuszy, codzienny audyt w GitHub Actions.
+13 scenariuszy, a wynikiem jest raport HTML. Harmonogram jest wstrzymany; audyt uruchamia się
+na żądanie.
 
 **[Raport z ostatniego audytu](https://pmackowka.github.io/datalayer-contract-audit/)**
 
@@ -14,7 +15,7 @@ Automatyczny audyt zdarzeń dataLayer pod GA4 na https://pmdata.pl/. Playwright 
 
 Tracking psuje się po cichu: ktoś zmienia komponent albo baner zgód, strona działa, a w GA4
 znika konwersja. Wychodzi to po tygodniach, gdy danych nie da się odzyskać. Ten projekt
-sprawdza to codziennie, bez klikania w GTM Preview.
+sprawdza to automatycznie, bez klikania w GTM Preview.
 
 ## Jak wygląda wykryta regresja
 
@@ -41,19 +42,19 @@ cp .env.example .env   # wpisz GTM_LOADER_GLOB: wzorzec ścieżki loadera GTM (e
 
 ## GitHub Actions
 
-Ta komenda uruchamia w chmurze `make check`, potem `make audit` i publikuje raport. Komendy
-lokalne publicznego raportu nie zmieniają.
+Workflow uruchamia w chmurze `make check`, potem `make audit` i publikuje raport. Komendy
+lokalne publicznego raportu nie zmieniają. Workflow jest teraz wyłączony; po włączeniu startuje tak:
 
 ```bash
 gh workflow run CI -R pmackowka/datalayer-contract-audit
 ```
 
-- **Automatycznie:** całość codziennie, a przy pushu tylko `make check`.
+- **Automatycznie (po włączeniu):** całość raz dziennie, a przy pushu tylko `make check`.
 - **Deploy strony** niczego nie uruchamia; bez czekania na cron służy komenda wyżej.
 - **Porażka:** mail od GitHuba, raport w summary i artefakcie (30 dni). Trace nie jest
   wysyłany, bo zawiera adres e-mail.
 - **Sekrety:** `GTM_LOADER_GLOB` i `PERSONAL_PAGE_TOKEN` (ważny do 01.10.2027).
-- **Cron:** ustawiony na 3:48 (`Europe/Warsaw`), ale GitHub potrafi opóźnić start o kilka godzin;
+- **Cron:** w pliku ustawiony na 3:48 (`Europe/Warsaw`), ale GitHub potrafi opóźnić start o kilka godzin;
   wyłącza go po 60 dniach bez aktywności w repo.
 
 ## Z czego się składa
@@ -82,7 +83,7 @@ W nawiasach najbliższy odpowiednik w dbt.
 4. **Raport:** JSON, z którego powstają HTML i Markdown.
 
 Porównanie z `events.ts` obejmuje tylko nazwy zdarzeń i parametrów.
-Diagramy: [`uml-diagram.md`](uml-diagram.md) (sekwencja UML), [`bpmn-diagram.svg`](bpmn-diagram.svg) (proces, BPMN 2.0; źródło do otwarcia w [demo.bpmn.io](https://demo.bpmn.io): [`bpmn-diagram.bpmn`](bpmn-diagram.bpmn)), [schemat poglądowy dwóch etapów](#schemat-poglądowy-dwa-etapy-weryfikacji) na dole.
+Diagramy: [`uml-diagram.md`](uml-diagram.md) (sekwencja UML), [`bpmn-diagram.svg`](bpmn-diagram.svg) (proces, BPMN 2.0; źródło do otwarcia w [demo.bpmn.io](https://demo.bpmn.io): [`bpmn-diagram.bpmn`](bpmn-diagram.bpmn)), [schemat poglądowy dwóch etapów](#schemat-poglądowy-dwa-etapy-weryfikacji) na dole. Diagramy UML i BPMN pokazują przebieg z włączonym workflow.
 
 ### Czy takie testy da się prowadzić w sklepie?
 
@@ -94,7 +95,7 @@ Tak, z jednym wyjątkiem: samego zakupu nie testujemy na produkcji.
 | **Co robi robot** | zgody, kontakt, czat, menu | lista, karta produktu, koszyk | płatność i strona potwierdzenia |
 | **Jak chronimy dane w analityce** | robot odcina GTM i Google, nie pisze na czacie i nie wychodzi ze strony | to samo, plus pozostałe piksele sklepu | to samo, plus osobna usługa GA4 |
 | **Co trzeba sprawdzić przed startem** | nic: kliknięcia nie tworzą zapisów | rezerwacje towaru i zdarzenia wysyłane przez serwer | czy test nie trafia do magazynu, księgowości i maili |
-| **Stan w tym projekcie** | działa codziennie | niewdrożone | reguły zakupu sprawdzone na atrapie sklepu |
+| **Stan w tym projekcie** | działa | niewdrożone | reguły zakupu sprawdzone na atrapie sklepu |
 
 Reguły zakupu: kwota zgadza się z produktami, w danych nie ma e-maili, koszyk w `dataLayer` jest
 czyszczony przed zakupem, a transakcja nie liczy się dwa razy.
@@ -149,7 +150,7 @@ flowchart LR
 
 Kolory: 🟦 komenda, 🟩 ten projekt, 🟥 strona (osobne repo i produkcja).
 
-Push do repo strony nie uruchamia tego CI: zmianę w `events.ts` wyłapie najbliższy codzienny przebieg.
+Push do repo strony nie uruchamia tego CI: zmianę w `events.ts` wyłapie następny audyt.
 
 `make check` sprawdza kod, `make e2e` stronę, a `make audit` stronę i dokumentację z zapisem raportu.
 

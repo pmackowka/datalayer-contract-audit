@@ -2,6 +2,8 @@
 
 Cały przebieg: bramka jakości, scenariusze na produkcji z zablokowanym GTM, raport i publikacja. Opis projektu: [README](README.md).
 
+Diagram pokazuje przebieg z włączonym workflow; harmonogram jest wstrzymany.
+
 ```mermaid
 sequenceDiagram
     autonumber
