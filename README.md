@@ -48,12 +48,13 @@ lokalne publicznego raportu nie zmieniają.
 gh workflow run CI -R pmackowka/datalayer-contract-audit
 ```
 
-- **Automatycznie:** całość co noc o 3:48, a przy pushu tylko `make check`.
-- **Deploy strony** niczego nie uruchamia; bez czekania na noc służy komenda wyżej.
+- **Automatycznie:** całość codziennie, a przy pushu tylko `make check`.
+- **Deploy strony** niczego nie uruchamia; bez czekania na cron służy komenda wyżej.
 - **Porażka:** mail od GitHuba, raport w summary i artefakcie (30 dni). Trace nie jest
   wysyłany, bo zawiera adres e-mail.
 - **Sekrety:** `GTM_LOADER_GLOB` i `PERSONAL_PAGE_TOKEN` (ważny do 01.10.2027).
-- **Cron:** GitHub wyłącza go po 60 dniach bez aktywności w repo.
+- **Cron:** ustawiony na 3:48 (`Europe/Warsaw`), ale GitHub potrafi opóźnić start o kilka godzin;
+  wyłącza go po 60 dniach bez aktywności w repo.
 
 ## Z czego się składa
 
@@ -148,7 +149,7 @@ flowchart LR
 
 Kolory: 🟦 komenda, 🟩 ten projekt, 🟥 strona (osobne repo i produkcja).
 
-Push do repo strony nie uruchamia tego CI: zmianę w `events.ts` wyłapie najbliższy nocny przebieg.
+Push do repo strony nie uruchamia tego CI: zmianę w `events.ts` wyłapie najbliższy codzienny przebieg.
 
 `make check` sprawdza kod, `make e2e` stronę, a `make audit` stronę i dokumentację z zapisem raportu.
 
